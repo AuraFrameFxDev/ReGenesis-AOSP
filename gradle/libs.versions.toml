@@ -1,0 +1,173 @@
+[versions]
+# Build Configuration
+appcompat = "1.7.1"
+compileSdk = "VanillaIceCream"
+targetSdk = "36"
+minSdk = "34"
+javaVersion = "24"
+ndkVersion = "27.1.12297006"
+
+# Plugin versions
+agp = "9.0.0-alpha02"
+kotlin = "2.2.20-RC2"
+ksp = "2.2.20-RC2-2.0.2"
+composeCompiler = "1.5.15"
+hilt = "2.57.1"
+openapi = "7.15.0"
+room = "2.7.2"
+firebase = "34.2.0"
+googleServices = "4.4.3"
+vertexai = "0.9.0"
+detekt = "1.23.8"
+dokka = "2.0.0"
+spotless = "7.2.1"
+
+# Library versions
+coreKtx = "1.17.0"
+activityCompose = "1.10.1"
+composeBom = "2025.08.01"
+material3 = "1.3.2"
+okhttp = "5.1.0"
+retrofit = "2.11.0"
+kotlinxSerialization = "1.9.0"
+oltu = "1.0.2"
+kotlinxDateTime = "0.7.1-0.6.x-compat"
+kotlinxCoroutines = "1.10.2"
+lifecycle = "2.9.3"
+navigation = "2.9.3"
+workManager = "2.10.4"
+datastore = "1.1.7"
+biometric = "1.1.0"
+security = "1.1.0"
+timber = "5.0.1"
+coil = "2.7.0"
+lottie = "6.6.7"
+junit = "4.13.2"
+junitApi = "5.13.4"
+espresso = "3.7.0"
+mockk = "1.14.5"
+truth = "1.4.4"
+desugarJdkLibs = "2.1.5"
+xposed = "82"
+yukihook = "1.3.0"
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+android-library = { id = "com.android.library", version.ref = "agp" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version = "2.2.10" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
+openapi-generator = { id = "org.openapi.generator", version.ref = "openapi" }
+detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
+dokka = { id = "org.jetbrains.dokka", version.ref = "dokka" }
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
+google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }
+[libraries]
+# Core Android Libraries
+androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
+core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }
+lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycle" }
+lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }
+desugar-jdk-libs = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "desugarJdkLibs" }
+
+activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
+# Compose BOM and UI
+compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+compose-ui = { group = "androidx.compose.ui", name = "ui" }
+compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
+compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
+compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
+compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest", version = "1.9.0" }
+compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
+compose-animation = { group = "androidx.compose.animation", name = "animation" }
+material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "material3" }
+material3-window-size = { group = "androidx.compose.material3", name = "material3-window-size-class", version.ref = "material3" }
+
+# Navigation
+navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigation" }
+navigation-runtime-ktx = { group = "androidx.navigation", name = "navigation-runtime-ktx", version.ref = "navigation" }
+
+# Networking
+okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+okhttp-logging-interceptor = { group = "com.squareup.okhttp3", name = "logging-interceptor", version.ref = "okhttp" }
+retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
+retrofit-kotlinx-serialization-converter = { group = "com.jakewharton.retrofit", name = "retrofit2-kotlinx-serialization-converter", version = "1.0.0" }
+retrofit-converter-scalars = { group = "com.squareup.retrofit2", name = "converter-scalars", version.ref = "retrofit" }
+retrofit-converter-gson = { group = "com.squareup.retrofit2", name = "converter-gson", version.ref = "retrofit" }
+
+# OAuth Libraries
+oltu-oauth2-common = { group = "org.apache.oltu.oauth2", name = "org.apache.oltu.oauth2.common", version.ref = "oltu" }
+oltu-oauth2-client = { group = "org.apache.oltu.oauth2", name = "org.apache.oltu.oauth2.client", version.ref = "oltu" }
+oltu-oauth2-httpclient4 = { group = "org.apache.oltu.oauth2", name = "org.apache.oltu.oauth2.httpclient4", version.ref = "oltu" }
+
+# Serialization & Coroutines
+kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
+# Kotlin reflection
+kotlin-reflect = { group = "org.jetbrains.kotlin", name = "kotlin-reflect", version.ref = "kotlin" }
+kotlinx-datetime = { group = "org.jetbrains.kotlinx", name = "kotlinx-datetime", version.ref = "kotlinxDateTime" }
+kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
+kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "kotlinxCoroutines" }
+
+# Dependency Injection
+hilt-android = { group = "com.google.dagger", name = "hilt-android", version.ref = "hilt" }
+hilt-compiler = { group = "com.google.dagger", name = "hilt-compiler", version.ref = "hilt" }
+hilt-navigation-compose = { group = "androidx.hilt", name = "hilt-navigation-compose", version = "1.2.0" }
+
+# Database
+room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
+room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
+room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
+
+# DataStore & Security
+datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
+security-crypto = { group = "androidx.security", name = "security-crypto", version.ref = "security" }
+biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
+
+# Work Manager
+work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "workManager" }
+work-hilt = { group = "androidx.hilt", name = "hilt-work", version = "1.2.0" }
+
+# Firebase & AI
+firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebase" }
+
+firebase-firestore = { group = "com.google.firebase", name = "firebase-firestore-ktx" }
+firebase-auth = { group = "com.google.firebase", name = "firebase-auth-ktx" }
+vertexai-generativeai = { group = "com.google.ai.client.generativeai", name = "generativeai", version.ref = "vertexai" }
+
+# UI & Animation
+coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
+lottie-compose = { group = "com.airbnb.android", name = "lottie-compose", version.ref = "lottie" }
+timber = { group = "com.jakewharton.timber", name = "timber", version.ref = "timber" }
+
+# Testing
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+junit-api = { group = "org.junit.jupiter", name = "junit-jupiter", version.ref = "junitApi" }
+androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version = "1.3.0" }
+espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espresso" }
+mockk = { group = "io.mockk", name = "mockk", version.ref = "mockk" }
+coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
+hilt-testing = { group = "com.google.dagger", name = "hilt-android-testing", version.ref = "hilt" }
+truth = { group = "com.google.truth", name = "truth", version.ref = "truth" }
+mockk-android = { group = "io.mockk", name = "mockk-android", version.ref = "mockk" }
+
+# Xposed & YukiHook
+xposed-api = { group = "de.robv.android.xposed", name = "api", version.ref = "xposed" }
+yukihook-api = { group = "com.highcapable.yukihookapi", name = "api", version.ref = "yukihook" }
+yukihook-ksp = { group = "com.highcapable.yukihookapi", name = "ksp-xposed", version.ref = "yukihook" }
+
+
+[bundles]
+compose-debug = ["compose-ui-tooling", "compose-ui-test-manifest"]
+lifecycle = ["lifecycle-runtime-ktx", "lifecycle-viewmodel-compose", "lifecycle-runtime-compose"]
+navigation = ["navigation-compose", "navigation-runtime-ktx"]
+networking = ["okhttp", "okhttp-logging-interceptor", "retrofit", "retrofit-kotlinx-serialization-converter"]
+coroutines = ["kotlinx-coroutines-core", "kotlinx-coroutines-android"]
+room = ["room-runtime", "room-ktx"]
+work = ["work-runtime-ktx", "work-hilt"]
+security = ["datastore-preferences", "security-crypto", "biometric"]
+testing-unit = ["junit", "mockk", "coroutines-test"]
+testing-android = ["androidx-test-ext-junit", "espresso-core", "compose-ui-test-junit4"]
+oracleDrive = ["hilt-android", "kotlinx-coroutines-android", "room-runtime", "room-ktx"]
