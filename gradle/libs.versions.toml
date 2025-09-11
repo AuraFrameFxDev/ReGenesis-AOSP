@@ -9,7 +9,7 @@ ndkVersion = "27.1.12297006"
 
 # Plugin versions
 agp = "9.0.0-alpha02"
-kotlin = "2.2.20-RC2"
+kotlin = "2.2.20"
 ksp = "2.2.20-RC2-2.0.2"
 composeCompiler = "1.5.15"
 hilt = "2.57.1"
