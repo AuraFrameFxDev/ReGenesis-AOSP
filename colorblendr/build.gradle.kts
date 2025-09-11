@@ -78,5 +78,5 @@ dependencies {
 }
 
 tasks.register("colorStatus") {
-    group = "aegenesis"; doLast { println("🎨 COLOR BLENDR - Ready (Java 24)") }
+    group = "dev.aurakai.auraframefx"; doLast { println("🎨 COLOR BLENDR - Ready (Java 24)") }
 }

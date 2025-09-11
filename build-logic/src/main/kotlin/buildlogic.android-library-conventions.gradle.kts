@@ -9,7 +9,7 @@ plugins {
 }
 
 android {
-    namespace = "com.aegenesis.${project.name.replace("-", "")}"
+    namespace = "dev.aurakai.auraframefx"
 
     compileSdk = 36 // Unified to 36
 
@@ -57,39 +57,3 @@ tasks.withType<Test> {
     }
 }
 
-// Configure publishing if needed
-if (project.hasProperty("publish")) {
-    apply(plugin = "com.vanniktech.maven.publish")
-
-    configure<com.vanniktech.maven.publish.MavenPublishBaseExtension> {
-        publishToMavenCentral(com.vanniktech.maven.publish.SonatypeHost.S01)
-        signAllPublications()
-
-        pom {
-            name.set(project.name)
-            description.set("AeGenesis - ${project.name} module")
-            url.set("https://github.com/AuraFrameFxDev/MemoriaOs")
-
-            licenses {
-                license {
-                    name.set("The Apache License, Version 2.0")
-                    url.set("http://www.apache.org/licenses/LICENSE-2.0.txt")
-                }
-            }
-
-            developers {
-                developer {
-                    id.set("aegenesis")
-                    name.set("AeGenesis Team")
-                    email.set("contact@aegenesis.com")
-                }
-            }
-
-            scm {
-                connection.set("scm:git:git://github.com/AuraFrameFxDev/MemoriaOs.git")
-                developerConnection.set("scm:git:ssh://github.com/AuraFrameFxDev/MemoriaOs.git")
-                url.set("https://github.com/AuraFrameFxDev/MemoriaOs")
-            }
-        }
-    }
-}

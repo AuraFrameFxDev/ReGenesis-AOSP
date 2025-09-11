@@ -9,12 +9,12 @@ plugins {
 }
 
 android {
-    namespace = "com.aegenesis.${project.name.replace("-", "")}"
+    namespace = "dev.aurakai.auraframefx"
 
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.aegenesis.${project.name.replace("-", "").lowercase()}"
+        applicationId = "dev.aurakai.auraframefx"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

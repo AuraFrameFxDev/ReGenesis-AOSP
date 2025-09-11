@@ -92,7 +92,7 @@ debugImplementation(libs.compose.ui.tooling)
 }
 
 tasks.register("collabStatus") {
-    group = "aegenesis"
+    group = "dev.aurakai.auraframefx"
     doLast {
         println("COLLAB CANVAS - Ready (Java 24 toolchain, unified).")
     }

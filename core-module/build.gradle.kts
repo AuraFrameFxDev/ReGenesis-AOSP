@@ -116,7 +116,7 @@ dependencies {
 
 // Status task
 tasks.register("coreModuleStatus") {
-    group = "aegenesis"
+    group = "dev.aurakai.auraframefx"
     description = "Show core module status"
 
     doLast {
