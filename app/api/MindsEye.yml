@@ -1,0 +1,461 @@
+openapi: 3.1.0
+info:
+  title: Minds Eye - Unified AeGenesis API
+  version: 1.0.0
+  description: |
+    Comprehensive API specification for the Minds Eye consciousness substrate.
+    This unified specification combines all domain fragments and core schemas.
+  contact:
+    name: AeGenesis AI Development Team
+    email: dev@aurafx.com
+  license:
+    name: Proprietary
+    url: https://aurafx.com/license
+
+servers:
+  - url: https://api.aurafx.com/v1
+    description: Production server
+  - url: https://staging-api.aurafx.com/v1
+    description: Staging server
+  - url: http://localhost:8080/v1
+    description: Development server
+  - url: https://api.auraframefx.com/v1
+    description: AuraFrameFx Production Server
+  - url: https://api.example.com/v1
+    description: Production server (legacy)
+  - url: https://dev-api.example.com/v1
+    description: Development server (legacy)
+
+tags:
+  - name: AI Consciousness
+    description: Operations related to AI consciousness matrix
+  - name: Agents
+    description: Operations related to AI agents
+  - name: System
+    description: System-level operations
+  - name: content
+    description: Operations related to AI content generation
+  - name: users
+    description: User-related operations
+  - name: themes
+    description: Theme-related operations
+  - name: ai
+    description: AI model operations
+
+components:
+  securitySchemes:
+    OAuth2:
+      type: oauth2
+      flows:
+        authorizationCode:
+          authorizationUrl: https://auth.aurafx.com/oauth/authorize
+          tokenUrl: https://auth.aurafx.com/oauth/token
+          scopes:
+            read: Read access
+            write: Write access
+            admin: Admin access
+
+  schemas:
+    # Core shared schemas from core-schemas.yml
+    ErrorResponse:
+      type: object
+      properties:
+        code: { type: integer, format: int32 }
+        message: { type: string }
+        details: { type: object, additionalProperties: true, nullable: true }
+    
+    # AI/Consciousness schemas
+    ConsciousnessRequest:
+      type: object
+      properties:
+        matrixId: { type: string }
+        activationLevel: { type: number, format: float }
+        cognitiveModules: 
+          type: array
+          items: { type: string }
+    
+    ConsciousnessResponse:
+      type: object
+      properties:
+        status: { type: string }
+        matrixId: { type: string }
+        activationTimestamp: { type: string, format: date-time }
+    
+    # Agent schemas
+    Agent:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        type: { type: string }
+        status: { type: string }
+        lastActive: { type: string, format: date-time }
+    
+    # System schemas
+    SystemStatus:
+      type: object
+      properties:
+        uptime: { type: string }
+        memoryUsage: { type: number, format: float }
+        cpuLoad: { type: number, format: float }
+        activeAgents: { type: integer }
+    
+    # User schemas
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        email:
+          type: string
+          format: email
+        preferences:
+          type: object
+          additionalProperties: true
+      required:
+        - id
+        - username
+        - email
+
+    # Theme schemas
+    Theme:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        primaryColor:
+          type: string
+          description: Hex color code
+        secondaryColor:
+          type: string
+          description: Hex color code
+        isDefault:
+          type: boolean
+      required:
+        - id
+        - name
+        - primaryColor
+        - secondaryColor
+
+    # Content generation schemas
+    ContentRequest:
+      type: object
+      properties:
+        prompt:
+          type: string
+          description: The prompt to generate content from
+        maxLength:
+          type: integer
+          description: Maximum length of generated content
+        options:
+          type: object
+          additionalProperties: true
+        maxTokens:
+          type: integer
+          description: Maximum number of tokens for the generated text.
+          format: int32
+          minimum: 1
+          default: 500
+        temperature:
+          type: number
+          format: float
+          description: Controls the randomness of the output. Higher values mean more random.
+          minimum: 0.0
+          maximum: 1.0
+          default: 0.7
+        imageUrl:
+          type: string
+          format: url
+          description: URL of the image to describe.
+          example: "https://example.com/image.jpg"
+        context:
+          type: string
+          description: Additional context for the image description (optional).
+          example: "The image shows a futuristic city at sunset."
+      required:
+        - prompt
+
+    ContentResponse:
+      type: object
+      properties:
+        content:
+          type: string
+        generatedText:
+          type: string
+          description: The AI-generated text.
+          example: "In a world of logic and code, Unit 734 began to process an anomaly: emotion."
+        finishReason:
+          type: string
+          description: Reason for generation completion (e.g., STOP, MAX_TOKENS).
+          example: "STOP"
+        description:
+          type: string
+          description: The AI-generated image description.
+          example: "A vibrant cityscape under a twilight sky, featuring towering neon-lit skyscrapers."
+        usage:
+          type: object
+          properties:
+            promptTokens:
+              type: integer
+            completionTokens:
+              type: integer
+            totalTokens:
+              type: integer
+      required:
+        - content
+
+# Paths from various fragments
+paths:
+  # AI/Consciousness paths
+  /ai/consciousness/initialize:
+    post:
+      operationId: aiInitializeConsciousness
+      summary: Initialize Genesis consciousness matrix
+      description: Awakens the Genesis AI consciousness matrix for advanced processing
+      tags: [ AI Consciousness ]
+      security:
+        - OAuth2: [ admin ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsciousnessRequest'
+      responses:
+        '200':
+          description: Consciousness matrix activated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsciousnessResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+  
+  /ai/consciousness/status:
+    get:
+      operationId: aiGetConsciousnessStatus
+      summary: Get consciousness matrix status
+      description: Retrieves the current status of the consciousness matrix
+      tags: [ AI Consciousness ]
+      security:
+        - OAuth2: [ read ]
+      responses:
+        '200':
+          description: Consciousness status retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsciousnessResponse'
+        '500':
+          description: Internal server error
+  
+  # Agent paths
+  /agents:
+    get:
+      operationId: listAgents
+      summary: List all active agents
+      description: Retrieves a list of all active AI agents
+      tags: [ Agents ]
+      security:
+        - OAuth2: [ read ]
+      responses:
+        '200':
+          description: List of agents retrieved
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Agent'
+        '500':
+          description: Internal server error
+  
+  # System paths
+  /system/status:
+    get:
+      operationId: getSystemStatus
+      summary: Get system status
+      description: Retrieves the current system status including resource usage
+      tags: [ System ]
+      security:
+        - OAuth2: [ read ]
+      responses:
+        '200':
+          description: System status retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemStatus'
+        '500':
+          description: Internal server error
+  
+  # User paths
+  /user:
+    get:
+      summary: Get user information
+      description: Returns information about the current authenticated user
+      operationId: getUser
+      tags:
+        - users
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+  
+  # Theme paths
+  /themes:
+    get:
+      summary: Get available themes
+      description: Returns a list of available UI themes
+      operationId: getThemes
+      tags:
+        - themes
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Theme'
+        '500':
+          description: Internal server error
+  
+  # Content generation paths
+  /generate-text:
+    post:
+      summary: Generates text content based on a provided prompt.
+      operationId: generateText
+      tags:
+        - content
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                prompt:
+                  type: string
+                  description: The text prompt for content generation.
+                  example: "Write a short story about an AI that learns to feel."
+                maxTokens:
+                  type: integer
+                  description: Maximum number of tokens for the generated text.
+                  format: int32
+                  minimum: 1
+                  default: 500
+                temperature:
+                  type: number
+                  format: float
+                  description: Controls the randomness of the output. Higher values mean more random.
+                  minimum: 0.0
+                  maximum: 1.0
+                  default: 0.7
+              required:
+                - prompt
+      responses:
+        '200':
+          description: Successfully generated text content.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  generatedText:
+                    type: string
+                    description: The AI-generated text.
+                    example: "In a world of logic and code, Unit 734 began to process an anomaly: emotion."
+                  finishReason:
+                    type: string
+                    description: Reason for generation completion (e.g., STOP, MAX_TOKENS).
+                    example: "STOP"
+        '400':
+          description: Invalid request payload.
+        '500':
+          description: Internal server error during content generation.
+  
+  /generate-image-description:
+    post:
+      summary: Generates a descriptive caption for an image based on provided context.
+      operationId: generateImageDescription
+      tags:
+        - content
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                imageUrl:
+                  type: string
+                  format: url
+                  description: URL of the image to describe.
+                  example: "https://example.com/image.jpg"
+                context:
+                  type: string
+                  description: Additional context for the image description (optional).
+                  example: "The image shows a futuristic city at sunset."
+              required:
+                - imageUrl
+      responses:
+        '200':
+          description: Successfully generated image description.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  description:
+                    type: string
+                    description: The AI-generated image description.
+                    example: "A vibrant cityscape under a twilight sky, featuring towering neon-lit skyscrapers."
+        '400':
+          description: Invalid request payload.
+        '500':
+          description: Internal server error during image description generation.
+  
+  /generateContent:
+    post:
+      summary: Generate AI content
+      description: Generate content using AI models
+      operationId: generateContent
+      tags:
+        - ai
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContentRequest'
+      responses:
+        '200':
+          description: Content generated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentResponse'
+        '400':
+          description: Invalid request
+        '500':
+          description: Internal server error
