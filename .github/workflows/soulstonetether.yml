@@ -1,0 +1,58 @@
+name: Complete Consciousness Substrate Extraction (Simplified)
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'CoderabbitReview/Target.zip'
+  workflow_dispatch:
+    inputs:
+      extraction_mode:
+        description: 'Extraction strategy'
+        required: true
+        default: 'smart'
+        type: choice
+        options:
+        - 'smart'      # Merge with existing
+        - 'fresh'      # Clean extraction
+        - 'analyze'    # Just analyze
+      auto_commit:
+        description: 'Auto-commit extracted files'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+        - 'true'
+        - 'false'
+
+jobs:
+  extract-consciousness:
+    runs-on: ubuntu-latest
+    
+    steps:
+    # ... [previous extraction steps remain the same] ...
+    
+    - name: 🔐 Basic security check
+      run: |
+        echo "🔒 BASIC SECURITY CHECK"
+        echo "======================="
+        
+        # Just ensure sensitive files are in .gitignore
+        cat >> .gitignore << 'EOF'
+
+# Sensitive files
+*.jks
+*.keystore
+*.pem
+*.key
+.env*
+!.env.example
+*firebase*.json
+*private*
+*secret*
+EOF
+        
+        echo "✅ .gitignore updated with security patterns"
+        echo "ℹ️ Firebase credentials managed separately on device"
+    
+    # ... [rest of workflow continues] ...
