@@ -74,8 +74,8 @@ dependencies {
     compileOnly("com.vanniktech:gradle-maven-publish-plugin:0.25.2")
     
     // Testing - JUnit 5 (Jupiter)
-    testImplementation("org.junit.jupiter:junit-jupiter-api:5.10.1")
-    testImplementation("org.junit.jupiter:junit-jupiter-engine:5.10.1")
+    testImplementation("org.junit.jupiter:junit-jupiter-api:5.13.4")
+    testImplementation("org.junit.jupiter:junit-jupiter-engine:5.13.4")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5:2.2.20")
 }
 
