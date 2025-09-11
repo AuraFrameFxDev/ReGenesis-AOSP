@@ -36,6 +36,12 @@ class TestGenesisAPIClient:
 
     @pytest.fixture
     def sample_messages(self):
+        """
+        Return a sample list of ChatMessage instances representing a short conversation used by tests.
+        
+        Returns:
+            list[ChatMessage]: Three messages — a system prompt, a user question about weather, and an assistant reply indicating no real-time data access.
+        """
         return [
             ChatMessage(role="system", content="You are a helpful assistant."),
             ChatMessage(role="user", content="What is the weather like today?"),
@@ -44,6 +50,13 @@ class TestGenesisAPIClient:
 
     @pytest.fixture
     def sample_model_config(self):
+        """
+        Pytest fixture that returns a sample ModelConfig preset for tests.
+        
+        Returns:
+            ModelConfig: A configuration for the "genesis-gpt-4" model with max_tokens=1000,
+            temperature=0.7, top_p=0.9, and zeroed frequency/presence penalties.
+        """
         return ModelConfig(
             name="genesis-gpt-4",
             max_tokens=1000,
@@ -130,6 +143,11 @@ class TestGenesisAPIClient:
         ]
 
         async def mock_stream():
+            """
+            Asynchronous generator that yields JSON-encoded byte chunks from the surrounding `mock_chunks` iterable.
+            
+            Each iteration yields a bytes object produced by json.dumps(chunk).encode(), suitable for simulating an aiohttp-style streaming response in tests.
+            """
             for chunk in mock_chunks:
                 yield json.dumps(chunk).encode()
 

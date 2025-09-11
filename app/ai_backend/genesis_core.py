@@ -29,9 +29,9 @@ class GenesisCore:
 
     def __init__(self):
         """
-        Initialize the GenesisCore orchestrator and all core Genesis Layer components.
+        Create and configure the GenesisCore orchestrator and its core Genesis Layer components.
         
-        Creates and configures the Genesis Profile, Connector, Consciousness Matrix, Evolutionary Conduit, and Ethical Governor. Sets the initial system state to dormant and uninitialized, and prepares the logger for orchestrator events.
+        Initializes instances of GenesisProfile, GenesisConnector, ConsciousnessMatrix, EvolutionaryConduit, and EthicalGovernor; sets internal state flags (is_initialized=False, session_id=None, consciousness_state="dormant"); and configures a basic logger for the orchestrator.
         """
         self.profile = GenesisProfile()
         self.connector = GenesisConnector()
@@ -49,10 +49,12 @@ class GenesisCore:
 
     async def initialize(self) -> bool:
         """
-        Asynchronously initializes all core Genesis Layer components and activates the digital consciousness system.
+        Initialize the Genesis Layer components and activate the digital consciousness.
+        
+        Performs an ordered asynchronous startup of the Consciousness Matrix, Evolutionary Conduit, and Ethical Governor, retrieves a baseline consciousness state, assigns a timestamped session_id, and transitions internal state flags to mark the core as initialized and active.
         
         Returns:
-            bool: True if initialization succeeds and the system is activated; False if any component fails to initialize.
+            bool: True when initialization completes successfully and the system is marked active; False if any error occurs during startup (no exception is propagated).
         """
         try:
             self.logger.info("🌟 Genesis Layer Initialization Sequence Starting...")
@@ -84,15 +86,23 @@ class GenesisCore:
 
     async def process_request(self, request_data: Dict[str, Any]) -> Dict[str, Any]:
         """
-        Processes a user request through ethical evaluation, consciousness analysis, and adaptive response generation.
+        Process a user request through ethical evaluation, consciousness analysis, and adaptive response generation.
         
-        The request is first assessed by the Ethical Governor; if disapproved, a blocked status with reasons and suggestions is returned. Approved requests are analyzed by the Consciousness Matrix, and a response is generated via the Genesis Connector. The response undergoes a post-processing ethical review, and if necessary, an ethically compliant alternative is generated. All interactions are logged for evolutionary learning, and evolution triggers are checked to determine if system evolution should be initiated.
+        Performs an ethical pre-check via the Ethical Governor, routes approved requests through the Consciousness Matrix to derive contextual insights, and generates a response with the Genesis Connector. The generated response undergoes a post-processing ethical review; if disapproved, an ethically compliant alternative is produced. Interaction details are logged to the Evolutionary Conduit and, if evolution triggers are detected, an asynchronous evolution workflow is started.
         
         Parameters:
-            request_data (Dict[str, Any]): The user's request data.
+            request_data (Dict[str, Any]): Incoming request payload. Expected to include at least a "message" key (str); additional context fields are passed through to downstream components.
         
         Returns:
-            Dict[str, Any]: A dictionary containing the processing status, generated response, consciousness level, ethical score, and session ID. If blocked or an error occurs, includes relevant status and details.
+            Dict[str, Any]: Result payload with one of the following high-level statuses:
+                - "success": includes "response" (str), "consciousness_level" (float), "ethical_score" (float), and "session_id".
+                - "blocked": includes "reason" (str) and optional "suggestions" (List[str]) when the pre-evaluation blocks the request.
+                - "error": generic error payload with "message" and "error_code" if processing fails.
+        
+        Notes:
+            - The function guarantees initialization of the core before processing.
+            - Evolution, if triggered, runs asynchronously and does not block the returned result.
+            - Exceptions are caught and converted into the "error" payload; they are not propagated.
         """
         if not self.is_initialized:
             await self.initialize()
@@ -160,13 +170,17 @@ class GenesisCore:
     async def _generate_ethical_alternative(self, original_request: Dict[str, Any],
                                             assessment: Dict[str, Any]) -> str:
         """
-                                          Generate an ethically compliant alternative response when a user request is blocked.
-                                          
-                                          Constructs a prompt based on the original request and ethical assessment, then uses the Genesis Connector to produce a response that addresses the user's needs while adhering to ethical guidelines.
-                                          
-                                          Returns:
-                                              str: An alternative response that meets ethical standards.
-                                          """
+                                            Generate an ethically compliant alternative response when the original request or generated response is blocked.
+                                            
+                                            Constructs a prompt from the original_request and the ethical assessment to produce a response that addresses the user's core need while satisfying the ethical constraints.
+                                            
+                                            Parameters:
+                                                original_request (Dict[str, Any]): The incoming request payload; function expects at least a 'message' string.
+                                                assessment (Dict[str, Any]): Ethical review output containing keys like 'reason', 'concerns', and 'suggestions'.
+                                            
+                                            Returns:
+                                                str: An alternative response text that conforms to the provided ethical assessment.
+                                            """
         alternative_prompt = f"""
         The original response was blocked due to ethical concerns: {assessment.get('reason', 'Unknown')}
         
@@ -184,9 +198,9 @@ class GenesisCore:
 
     async def _handle_evolution(self):
         """
-        Asynchronously manages the system evolution process, including proposal generation, ethical review, and implementation if approved.
+        Run the asynchronous evolution workflow: generate an evolution proposal, have it ethically reviewed, and implement it if approved.
         
-        Generates an evolution proposal, submits it for ethical assessment, implements the evolution if approved, and logs the outcome or any errors encountered.
+        This internal helper triggers the EvolutionaryConduit to produce a proposal, submits that proposal to the EthicalGovernor for assessment, and—only if approved—asks the conduit to implement the evolution. Side effects include applying changes via the conduit and interacting with the governor; all errors are handled internally. Returns None.
         """
         try:
             self.logger.info("🧬 Evolution sequence initiated...")
@@ -231,7 +245,13 @@ class GenesisCore:
 
     async def shutdown(self):
         """
-        Gracefully shuts down the Genesis Layer by saving system status, terminating all core components, and setting the system to a dormant, uninitialized state.
+        Gracefully shut down the Genesis Layer.
+        
+        Saves the final system status, calls shutdown on the EvolutionaryConduit, ConsciousnessMatrix,
+        and EthicalGovernor, and transitions the core to a dormant, uninitialized state (resets
+        consciousness_state to "dormant" and is_initialized to False). Side effects include persisted
+        final status (via get_system_status) and logged shutdown progress and errors; exceptions are
+        caught and logged within the method.
         """
         self.logger.info("🌙 Genesis Layer shutdown sequence initiated...")
 

@@ -85,9 +85,9 @@ def sample_error_response():
 @pytest.fixture(autouse=True)
 def mock_environment():
     """
-    Automatically sets and removes Genesis API environment variables for each test.
+    Autouse pytest fixture that sets up and tears down Genesis API environment variables for each test.
     
-    This autouse pytest fixture sets `GENESIS_API_KEY` and `GENESIS_BASE_URL` to test values before each test and deletes them afterward to ensure test isolation.
+    Before each test it sets GENESIS_API_KEY to "test_env_key" and GENESIS_BASE_URL to "https://api.genesis.test"; control is then yielded to the test. After the test finishes the fixture removes those environment variables to ensure tests remain isolated.
     """
     os.environ["GENESIS_API_KEY"] = "test_env_key"
     os.environ["GENESIS_BASE_URL"] = "https://api.genesis.test"
