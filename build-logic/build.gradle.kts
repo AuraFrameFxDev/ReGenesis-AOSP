@@ -67,7 +67,7 @@ dependencies {
     compileOnly("org.jetbrains.kotlin:kotlin-serialization:2.2.20")
     compileOnly("org.jetbrains.kotlin:compose-compiler-gradle-plugin:2.2.20")
     compileOnly("com.google.dagger:hilt-android-gradle-plugin:2.57.1")
-    compileOnly("org.jetbrains.dokka:dokka-gradle-plugin:1.9.20")
+    compileOnly("org.jetbrains.dokka:dokka-gradle-plugin:2.0.0")
     compileOnly("io.gitlab.arturbosch.detekt:detekt-gradle-plugin:1.23.6")
     compileOnly("org.openapitools:openapi-generator-gradle-plugin:7.15.0")
     compileOnly("com.google.devtools.ksp:com.google.devtools.ksp.gradle.plugin:2.2.20-RC-2.0.2")
