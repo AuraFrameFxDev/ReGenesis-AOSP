@@ -21,7 +21,7 @@ plugins {
     id("com.google.dagger.hilt.android") version "2.57.1" apply false
 
     // KSP for code generation
-    id("com.google.devtools.ksp") version "2.2.20-RC2-2.0.2" apply false
+    id("com.google.devtools.ksp") version "2.2.20-2.0.2" apply false
 
     // Dependency version management
     id("com.github.ben-manes.versions") version "0.52.0"

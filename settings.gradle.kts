@@ -93,7 +93,7 @@ pluginManagement {
         id("org.openapi.generator") version "7.15.0"
 
         // Pin KSP to match Kotlin 2.2.20-RC
-        id("com.google.devtools.ksp") version "2.2.20-RC2-2.0.2"
+        id("com.google.devtools.ksp") version "2.2.20-2.0.2"
 
     }
 
