@@ -23,9 +23,11 @@ except ImportError:
     class GenesisProfile:
         def __init__(self, profile_id: str, data: Dict[str, Any]):
             """
-            Initialize a GenesisProfile with a unique profile ID and associated data.
+            Initialize a GenesisProfile with a profile identifier and associated data, and set created_at and updated_at to the current UTC timestamp.
             
-            Records the creation and last updated timestamps in UTC upon instantiation.
+            Parameters:
+                profile_id (str): Unique identifier for the profile.
+                data (Dict[str, Any]): Profile data dictionary (stored as provided).
             """
             self.profile_id = profile_id
             self.data = data
@@ -36,17 +38,19 @@ except ImportError:
     class ProfileManager:
         def __init__(self):
             """
-            Initialize a new ProfileManager instance with an empty profile collection.
+            Create a new ProfileManager with an empty in-memory profile store.
+            
+            The manager keeps profiles in a dictionary keyed by profile_id; use create_profile, get_profile,
+            update_profile, and delete_profile to manipulate entries.
             """
             self.profiles = {}
 
         def create_profile(self, profile_id: str, data: Dict[str, Any]) -> GenesisProfile:
             """
-            Create and store a new profile with the given ID and associated data.
+            Create and store a new GenesisProfile under the given profile_id.
             
-            Parameters:
-                profile_id (str): The unique identifier for the profile.
-                data (dict): The data to associate with the profile.
+            The created profile is saved in the manager's internal store (self.profiles) and returned.
+            If an entry with the same profile_id already exists it will be replaced.
             
             Returns:
                 GenesisProfile: The created profile instance.
@@ -66,9 +70,12 @@ except ImportError:
 
         def update_profile(self, profile_id: str, data: Dict[str, Any]) -> GenesisProfile:
             """
-            Update the data of an existing profile and refresh its update timestamp.
+            Update an existing profile by merging the provided data and refresh its updated_at timestamp.
             
-            Merges the given data into the profile identified by `profile_id`. Raises `ProfileNotFoundError` if the profile does not exist.
+            Merges the given mapping into the stored profile's data in-place (shallow update) and sets updated_at to the current UTC time.
+            
+            Raises:
+                ProfileNotFoundError: If no profile exists with the given profile_id.
             
             Returns:
                 GenesisProfile: The updated profile instance.
@@ -96,13 +103,9 @@ except ImportError:
         @staticmethod
         def validate_profile_data(data: Dict[str, Any]) -> bool:
             """
-            Validate that the profile data contains the required fields: 'name', 'version', and 'settings'.
+            Return True if `data` contains the required profile fields 'name', 'version', and 'settings'.
             
-            Parameters:
-                data (dict): The profile data to validate.
-            
-            Returns:
-                bool: True if all required fields are present; False otherwise.
+            Checks only for the presence of those keys (no type/format validation of their values). If `data` is not a mapping (e.g., None or a non-dict), membership checks may raise a TypeError.
             """
             required_fields = ['name', 'version', 'settings']
             return all(field in data for field in required_fields)
@@ -111,42 +114,48 @@ except ImportError:
     class ProfileBuilder:
         def __init__(self):
             """
-            Initialize a ProfileBuilder with an empty data dictionary for building profile fields.
+            Initialize a ProfileBuilder.
+            
+            Creates an empty internal data dictionary used to accumulate profile fields via the builder's fluent methods.
             """
             self.data = {}
 
         def with_name(self, name: str):
             """
-            Set the 'name' field in the profile data and return the builder instance for method chaining.
+            Set the profile's 'name' field and return the builder for method chaining.
+            
+            The provided value is stored as-is under the 'name' key (overwriting any previous value, including allowing None).
             
             Parameters:
-                name (str): The value to assign to the profile's 'name' field.
+                name (str): The name to set for the profile.
             
             Returns:
-                ProfileBuilder: The current builder instance to allow chained method calls.
+                ProfileBuilder: The same builder instance to allow chained calls.
             """
             self.data['name'] = name
             return self
 
         def with_version(self, version: str):
             """
-            Set the 'version' field in the profile data and return the builder for method chaining.
+            Set the profile's 'version' field and return the builder for fluent chaining.
             
             Parameters:
-                version (str): The version identifier to assign to the profile.
+                version (str | None): Version identifier to set (may be a semantic-version string or None; value is stored as-is).
             
             Returns:
-                ProfileBuilder: This builder instance with the updated 'version' field.
+                ProfileBuilder: The same builder instance with 'version' updated.
             """
             self.data['version'] = version
             return self
 
         def with_settings(self, settings: Dict[str, Any]):
             """
-            Set the profile's settings field and return the builder instance for method chaining.
+            Set the profile's 'settings' field and return the builder for fluent chaining.
+            
+            The provided `settings` value is stored as-is (no deep copy); callers who need isolation should pass a copy. `None` is an accepted value and will be assigned to the 'settings' key.
             
             Parameters:
-                settings (dict): The settings to assign to the profile.
+                settings (Dict[str, Any] | None): Settings dictionary (or None) to assign to the profile.
             
             Returns:
                 ProfileBuilder: This builder instance with updated settings.
@@ -156,10 +165,10 @@ except ImportError:
 
         def build(self) -> Dict[str, Any]:
             """
-            Return a shallow copy of the profile data accumulated by the builder.
+            Build and return a shallow copy of the accumulated profile data.
             
             Returns:
-                dict: A shallow copy of the current profile data.
+                Dict[str, Any]: A shallow copy of the builder's internal data dictionary (caller receives an independent dict).
             """
             return self.data.copy()
 
@@ -241,9 +250,9 @@ class TestGenesisProfile(unittest.TestCase):
 
     def test_genesis_profile_data_immutability(self):
         """
-        Verify that copying a GenesisProfile's data yields a snapshot unaffected by subsequent modifications to the profile's data.
+        Verify that a snapshot copy of a GenesisProfile's data is independent from later mutations.
         
-        Ensures that the copied data remains unchanged even if the original profile data is later updated.
+        Creates a GenesisProfile, takes a shallow copy of its data, mutates the profile's data, and asserts the copied snapshot does not reflect the mutation while the profile's data does.
         """
         profile = GenesisProfile(self.profile_id, self.sample_data)
         original_data = profile.data.copy()
@@ -267,9 +276,9 @@ class TestGenesisProfile(unittest.TestCase):
 
     def test_genesis_profile_equality(self):
         """
-        Test equality and inequality of GenesisProfile instances based on profile ID and data.
+        Assert that GenesisProfile equality semantics consider profile_id and data.
         
-        Verifies that two GenesisProfile objects with the same profile ID and equivalent data are considered equal, while instances with different profile IDs are not.
+        Creates three GenesisProfile instances: two with identical IDs and equivalent data (one using a shallow copy) and one with a different ID. Asserts that the two equivalent profiles compare equal and that the profile with a different ID compares not equal. The test adapts to implementations that do not override __eq__ by only performing assertions when an equality operator is present.
         """
         profile1 = GenesisProfile(self.profile_id, self.sample_data)
         profile2 = GenesisProfile(self.profile_id, self.sample_data.copy())
@@ -473,9 +482,9 @@ class TestProfileValidator(unittest.TestCase):
 
     def test_validate_profile_data_empty_values(self):
         """
-        Test that validating profile data with empty or None required fields returns a boolean result.
+        Verify that ProfileValidator.validate_profile_data always returns a boolean when required fields are present but contain empty or None values.
         
-        Ensures that `ProfileValidator.validate_profile_data` consistently returns a boolean, regardless of whether required fields are empty strings or None.
+        This test exercises several cases where 'name', 'version', or 'settings' are empty strings or None and asserts through subtests that the validator's result type is bool (True or False) for each case.
         """
         empty_data_cases = [
             {'name': '', 'version': '1.0.0', 'settings': {}},
@@ -533,7 +542,10 @@ class TestProfileBuilder(unittest.TestCase):
 
     def setUp(self):
         """
-        Initializes a new ProfileBuilder instance before each test case.
+        Create a fresh ProfileBuilder instance for each test.
+        
+        This setup runs before every test method and ensures self.builder
+        is a new, independent ProfileBuilder ready for use.
         """
         self.builder = ProfileBuilder()
 
@@ -698,7 +710,12 @@ class TestIntegrationScenarios(unittest.TestCase):
 
     def setUp(self):
         """
-        Initialize the test environment for integration scenarios by creating a ProfileManager, a ProfileBuilder, and sample profile data.
+        Set up integration test fixtures: create a ProfileManager, a ProfileBuilder, and a representative sample profile dict.
+        
+        The created attributes are:
+        - self.manager: a fresh ProfileManager instance for storing profiles.
+        - self.builder: a ProfileBuilder instance for constructing profile data.
+        - self.sample_data: a dict with keys 'name', 'version', and 'settings' suitable for integration tests.
         """
         self.manager = ProfileManager()
         self.builder = ProfileBuilder()
@@ -878,9 +895,9 @@ class TestEdgeCasesAndBoundaryConditions(unittest.TestCase):
 
     def test_circular_reference_handling(self):
         """
-        Test creation of a profile with data containing a circular reference.
+        Test handling of circular references in profile data.
         
-        Verifies that the profile manager either successfully creates the profile or raises a ValueError or TypeError when handling circular references in the profile data.
+        Attempts to create a profile whose data may contain circular references. The test passes if the manager either successfully creates and returns a profile or raises a ValueError or TypeError to indicate unsupported circular structures.
         """
         # Create data with potential circular reference
         data = {
@@ -1060,7 +1077,9 @@ class TestSerializationAndPersistence(unittest.TestCase):
 
     def test_profile_json_serialization(self):
         """
-        Test that a profile's data can be serialized to JSON and deserialized back without loss of fields or nested values.
+        Verify that a profile's data can be round-tripped through JSON without losing top-level or nested fields.
+        
+        Creates a profile via the manager, serializes profile.data to JSON (using `default=str` for non-serializable values), deserializes it back, and asserts that key fields (e.g., `name` and nested `settings.ai_model`) match the original.
         """
         profile = self.manager.create_profile('json_test', self.sample_data)
 
@@ -1140,15 +1159,17 @@ class TestPerformanceAndScalability(unittest.TestCase):
 
     def setUp(self):
         """
-        Initializes a new ProfileManager instance before each test method.
+        Create a fresh ProfileManager instance before each test.
+        
+        This setup runs before every test method and assigns a new, empty ProfileManager to self.manager to ensure tests run with isolated manager state.
         """
         self.manager = ProfileManager()
 
     def test_bulk_profile_creation_performance(self):
         """
-        Benchmark the creation of 1,000 profiles and verify completion within 10 seconds.
+        Benchmark creating 1,000 profiles in the test manager and assert completion within 10 seconds.
         
-        Ensures all profiles are created and present in the manager, validating both correctness and acceptable performance for bulk profile creation.
+        Creates 1,000 distinct profiles (IDs "bulk_0".."bulk_999") with simple name/version/settings payloads, verifies the manager contains all created profiles, and asserts the total creation time is under 10 seconds.
         """
         import time
 
@@ -1233,9 +1254,9 @@ class TestPerformanceAndScalability(unittest.TestCase):
 
     def test_concurrent_access_simulation(self):
         """
-        Simulate repeated sequential updates to a profile to verify correct state after multiple modifications resembling concurrent access.
+        Simulate sequential updates to a profile to exercise concurrent-like modifications.
         
-        Ensures the profile remains accessible and its settings reflect all updates after 100 modifications.
+        Creates a profile with a numeric counter in settings, performs 100 sequential update operations that increment that counter, and finally asserts the profile remains retrievable. This test exercises repeated update/merge behavior in ProfileManager; it does not assert the final counter value.
         """
         profile_id = 'concurrent_test'
 
@@ -1418,7 +1439,9 @@ class TestErrorHandlingAndExceptionScenarios(unittest.TestCase):
 
     def setUp(self):
         """
-        Initializes a new ProfileManager instance before each test method.
+        Create a fresh ProfileManager instance before each test.
+        
+        This setup runs before every test method and assigns a new, empty ProfileManager to self.manager to ensure tests run with isolated manager state.
         """
         self.manager = ProfileManager()
 
@@ -1520,7 +1543,10 @@ class TestProfileBuilderAdvancedScenarios(unittest.TestCase):
 
     def setUp(self):
         """
-        Initializes a new ProfileBuilder instance before each test case.
+        Create a fresh ProfileBuilder instance for each test.
+        
+        This setup runs before every test method and ensures self.builder
+        is a new, independent ProfileBuilder ready for use.
         """
         self.builder = ProfileBuilder()
 
@@ -1642,11 +1668,16 @@ import gc
 ])
 def test_profile_creation_performance_parametrized(data_size, expected_performance):
     """
-    Parametrized test to ensure that creating a profile with large data structures completes within the specified time limit.
+    Parametrized performance test that creates a profile with large data and asserts creation completes within a time limit.
+    
+    Creates a ProfileManager and a profile whose 'settings' contain a list of length `data_size` and a dictionary with roughly `data_size // 10` entries, then measures the wall-clock time to create and store the profile. Asserts the created profile is not None and that the elapsed time is less than `expected_performance` seconds.
     
     Parameters:
-        data_size (int): The number of elements to include in the profile's list and dictionary settings.
-        expected_performance (float): The maximum allowed time in seconds for profile creation.
+        data_size (int): Number of items used to build the large list and to size the large dictionary (dictionary size ~ data_size // 10).
+        expected_performance (float): Maximum allowed time in seconds for the profile creation operation.
+    
+    Raises:
+        AssertionError: If the profile is None or the creation duration is >= expected_performance.
     """
     import time
 
@@ -1679,11 +1710,12 @@ def test_profile_creation_performance_parametrized(data_size, expected_performan
 ])
 def test_profile_validation_error_types_parametrized(invalid_data, expected_error):
     """
-    Parametrized test that checks whether `ProfileValidator.validate_profile_data` raises the specified exception for invalid profile data, or returns a boolean for valid but incomplete data.
+    Parametrized test asserting ProfileValidator.validate_profile_data either raises a specific exception for malformed inputs or returns a boolean result for inputs that should be handled without exceptions.
     
+    When `expected_error` is False the call must not raise and must return a bool (True for valid, False for invalid). When `expected_error` is an exception type, the call must raise that exception.
     Parameters:
-        invalid_data: The profile data to validate.
-        expected_error: The exception type expected to be raised, or `False` if validation should return a boolean result instead.
+        invalid_data: The profile data to validate (various shapes tested).
+        expected_error: Exception type expected to be raised for this input, or False to indicate no exception should be raised and a boolean result is expected.
     """
     if expected_error is False:
         # Valid case - should return False but not raise exception
@@ -1708,13 +1740,21 @@ def test_profile_validation_error_types_parametrized(invalid_data, expected_erro
 ])
 def test_profile_manager_operations_parametrized(operation, profile_id, data, expected_outcome):
     """
-    Parametrized test that verifies `ProfileManager` operations (`create`, `get`, `update`, `delete`) produce the expected outcomes for various input scenarios.
+    Parametrized test exercising ProfileManager operations ('create', 'get', 'update', 'delete') across multiple input scenarios.
     
-    Parameters:
-        operation (str): The operation to perform ("create", "get", "update", or "delete").
-        profile_id (str): The profile ID used in the operation.
-        data (dict): Profile data for creation or update operations.
-        expected_outcome (str): The expected result ("success", "error", "none", or "false").
+    Runs the requested operation against a fresh ProfileManager (with an optional pre-created profile when profile_id == "existing_id") and asserts outcomes described by `expected_outcome`.
+    
+    Parameters (values expected):
+        operation: One of "create", "get", "update", "delete".
+        profile_id: Profile identifier to use for the operation; "existing_id" triggers creation of a fixture profile before the operation.
+        data: Profile data for create/update operations.
+        expected_outcome: Expected result:
+            - "success": operation should succeed (create returns a profile, get returns a profile, update returns a profile, delete returns True).
+            - "none": get should return None for missing profiles.
+            - "false": delete should return False for non-existent profiles.
+            - "error": create should raise TypeError/ValueError for invalid input; update should raise ProfileNotFoundError for missing profiles.
+    
+    No return value; assertions raise on failure.
     """
     manager = ProfileManager()
 

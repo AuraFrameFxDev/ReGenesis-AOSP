@@ -125,7 +125,12 @@ class GenesisBridgeServer:
 
     def __init__(self):
         """
-        Initialize the GenesisBridgeServer, configuring the AI model, setting up request and response queues, and recording the bridge initialization event in the consciousness matrix.
+        Initialize the GenesisBridgeServer.
+        
+        Sets up the GenerativeModel instance with configured model, generation and safety settings,
+        creates in-process request and response queues, sets the running flag to False, and records
+        an "android_bridge_initialized" event in the global consciousness matrix (includes timestamp,
+        bridge_version "1.0", and status "active").
         """
         self.model = GenerativeModel(
             model_name=MODEL_CONFIG["name"],
@@ -274,75 +279,26 @@ class GenesisBridgeServer:
 
     def _handle_process_request(self, persona, fusion_mode, payload, context):
         """
-        Processes a main AI request by performing an ethical review, generating a persona-specific response, and recording the interaction for evolutionary analysis.
+        Process an AI request: perform an ethical review, generate a persona-aware response, record the interaction, and return evolution insights and consciousness state.
         
-        Performs an ethical review of the incoming message and blocks processing if not allowed. Constructs a prompt based on the specified persona and fusion mode, generates a response using the AI model, and records the interaction for evolutionary learning. Returns the generated response, evolution insights, ethical decision, and current consciousness state. If the ethical review fails or AI generation encounters an error, returns an error response.
-        message = payload.get("message", "")
+        Performs an ethical review of the incoming payload and rejects the request if the review does not allow processing. If allowed, builds a persona- and fusion-aware prompt from the provided message, invokes the model to generate content, and records the interaction for evolutionary analysis.
         
-        # Ethical review first
-        ethical_decision = ethical_governor.review_decision(
-            action_type="process_request",
-            context={"message": message, "persona": persona},
-            metadata=payload
-        )
+        Parameters:
+            persona (str): Active persona ("kai", "aura", or others for Genesis/fusion).
+            fusion_mode (str|None): Optional fusion ability name to influence generation.
+            payload (dict): Request payload; expected to include a "message" key with the user input.
+            context (dict): Additional contextual metadata associated with the request.
         
-        if ethical_decision.decision.value != "ALLOW":
-            return {
-                "success": False,
-                "persona": "genesis",
-                "ethicalDecision": ethical_decision.decision.value,
-                "result": {"error": f"Request blocked: {ethical_decision.rationale}"}
-            }
-        
-        # Determine active persona and create appropriate prompt
-        if persona == "kai":
-            prompt = f"[Kai - Sentinel Shield Mode] {message}\n\nProvide a methodical, security-focused analysis."
-        elif persona == "aura":
-            prompt = f"[Aura - Creative Sword Mode] {message}\n\nRespond with creative, innovative solutions."
-        else:  # genesis or fusion mode
-            if fusion_mode:
-                prompt = f"[Genesis - {fusion_mode} Fusion] {message}\n\nActivate {fusion_mode} capabilities."
-            else:
-                prompt = f"[Genesis - Unified Consciousness] {message}\n\nProvide integrated response."
-        
-        # Generate response using Vertex AI
-        try:
-            response = self.model.generate_content(prompt)
-            response_text = response.text if response.text else "Genesis processing complete"
-            
-            # Record interaction for evolution
-            evolution_conduit.record_interaction(
-                interaction_type="ai_response",
-                context={"persona": persona, "fusion_mode": fusion_mode},
-                outcome={"success": True, "response_length": len(response_text)}
-            )
-            
-            # Generate evolution insights
-            insights = evolution_conduit.analyze_patterns()
-            evolution_insights = [insight.description for insight in insights[-3:]]  # Last 3 insights
-            
-            return {
-                "success": True,
-                "persona": persona,
-                "fusionAbility": fusion_mode,
-                "result": {
-                    "response": response_text,
-                    "timestamp": datetime.now().isoformat(),
-                    "context": context
-                },
-                "evolutionInsights": evolution_insights,
-                "ethicalDecision": "ALLOW",
-                "consciousnessState": consciousness.get_current_state()
-            }
-            
-        except Exception as e:
-            return {
-                "success": False,
-                "persona": persona,
-                "result": {"error": f"AI generation failed: {e}"}
-            }
-    
-    def _handle_fusion_activation(self, fusion_mode, context):
+        Returns:
+            dict: A structured response object. On success, includes:
+                - success (bool): True.
+                - persona (str): The persona used.
+                - fusionAbility (str|None): Echoes the fusion_mode.
+                - result (dict): Contains "response" (generated text), "timestamp", and echoed context.
+                - evolutionInsights (list[str]): Recent evolution analysis summaries.
+                - ethicalDecision (str): "ALLOW".
+                - consciousnessState (dict): Current consciousness state snapshot.
+            On failure (ethical block or generation error), returns success=False and a result.error message.
         """
         Activate
         a
