@@ -14,7 +14,7 @@ plugins {
     id("com.android.library") version "9.0.0-alpha02" apply false
 
     // Kotlin plugins
-    kotlin("android") version "2.2.20-RC2" apply false
+    kotlin("android") version "2.2.20" apply false
     kotlin("plugin.serialization") version "2.2.20-RC2" apply false
 
     // Hilt for dependency injection
