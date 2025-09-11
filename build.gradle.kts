@@ -15,7 +15,7 @@ plugins {
 
     // Kotlin plugins
     kotlin("android") version "2.2.20" apply false
-    kotlin("plugin.serialization") version "2.2.20-RC2" apply false
+    kotlin("plugin.serialization") version "2.2.20" apply false
 
     // Hilt for dependency injection
     id("com.google.dagger.hilt.android") version "2.57.1" apply false
