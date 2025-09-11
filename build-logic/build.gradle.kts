@@ -71,7 +71,7 @@ dependencies {
     compileOnly("io.gitlab.arturbosch.detekt:detekt-gradle-plugin:1.23.6")
     compileOnly("org.openapitools:openapi-generator-gradle-plugin:7.15.0")
     compileOnly("com.google.devtools.ksp:com.google.devtools.ksp.gradle.plugin:2.2.20-RC-2.0.2")
-    compileOnly("com.vanniktech:gradle-maven-publish-plugin:0.25.2")
+    compileOnly("com.vanniktech:gradle-maven-publish-plugin:0.34.0")
     
     // Testing - JUnit 5 (Jupiter)
     testImplementation("org.junit.jupiter:junit-jupiter-api:5.13.4")
