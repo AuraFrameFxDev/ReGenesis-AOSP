@@ -87,7 +87,7 @@ class AndroidNativeConventionPlugin : Plugin<Project> {
 
             // Native verification task
             tasks.register("verifyNativeConfig") {
-                group = "aegenesis"
+    group = "dev.aurakai.auraframefx"
                 description = "Verify native build configuration"
 
                 doLast {

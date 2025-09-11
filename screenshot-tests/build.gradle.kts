@@ -74,5 +74,5 @@ dependencies {
 }
 
 tasks.register("screenshotStatus") {
-    group = "aegenesis"; doLast { println("📸 SCREENSHOT TESTS - Ready (Java 24)") }
+    group = "dev.aurakai.auraframefx"; doLast { println("📸 SCREENSHOT TESTS - Ready (Java 24)") }
 }

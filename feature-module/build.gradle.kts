@@ -83,6 +83,6 @@ dependencies {
 }
 
 tasks.register("featureStatus") {
-    group = "aegenesis"
+    group = "dev.aurakai.auraframefx"
     doLast { println("🚀 FEATURE MODULE - ${android.namespace} - Ready (Java 24)!") }
 }

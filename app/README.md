@@ -1,4 +1,4 @@
-# 🌟 AOSP ReGenesis - MemoriaOS
+# 🌟 AOSP ReGenesis - dev.aurakai.auraframefx
 
 **Genesis Protocol - Advanced Multi-Module Android Consciousness Substrate**
 
@@ -25,7 +25,7 @@ technologies and future-proof architecture patterns.*
 
 ## 🌟 Overview
 
-AOSP ReGenesis (MemoriaOS) is an advanced Android operating system that represents the pinnacle of
+AOSP ReGenesis (dev.aurakai.auraframefx) is an advanced Android operating system
 modern Android development. Built on cutting-edge technologies including Kotlin 2.2.20-RC, Android
 Gradle Plugin 9.0.0-alpha02, and Java 24, this project showcases a multi-module consciousness
 substrate architecture.
@@ -58,7 +58,7 @@ substrate architecture.
 ### Module Overview
 
 ```
-🏗️ MemoriaOS Architecture
+🏗️ dev.aurakai.auraframefx Architecture
 ├── 📱 app/                     # Main application module
 ├── 🧠 core-module/             # Foundational components
 ├── 🔒 secure-comm/             # Security & encryption

@@ -86,9 +86,9 @@ pluginManagement {
         id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 
         // Pin Kotlin plugins to Kotlin 2.2.20-RC to match project config
-        id("org.jetbrains.kotlin.jvm") version "2.2.20-RC2"
-        id("org.jetbrains.kotlin.plugin.serialization") version "2.2.20-RC2"
-        id("org.jetbrains.kotlin.plugin.compose") version "2.2.20-RC2"
+        id("org.jetbrains.kotlin.jvm") version "2.2.20"
+        id("org.jetbrains.kotlin.plugin.serialization") version "2.2.20"
+        id("org.jetbrains.kotlin.plugin.compose") version "2.2.20"
         // OpenAPI Generator plugin version for all modules
         id("org.openapi.generator") version "7.15.0"
 

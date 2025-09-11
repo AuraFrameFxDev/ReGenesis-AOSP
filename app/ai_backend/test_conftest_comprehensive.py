@@ -74,7 +74,9 @@ class TestConftestFunctionality:
 
     def test_mock_fixtures_isolation(self):
         """
-        Verify that mock fixtures in conftest.py properly isolate test state and restore original behavior after patching.
+        Verify that patching a dependency via unittest.mock isolates test state and is reverted after the patch context.
+        
+        Uses unittest.mock.patch to replace app.ai_backend.conftest.some_dependency with a stub returning a known mapping, asserts the patched value is observed while patched, and relies on patch context to restore original behavior afterwards.
         """
         # This test ensures that mock fixtures don't leak between tests
         mock_data = {'test_key': 'test_value'}
@@ -90,7 +92,11 @@ class TestConftestFunctionality:
 
     def test_fixture_dependencies(self):
         """
-        Verify that all fixtures in `conftest.py` with dependencies have valid callable function signatures.
+        Assert that every pytest fixture defined in the project's conftest module that declares fixture metadata refers to a callable function.
+        
+        This scans attributes of app.ai_backend.conftest for objects marked with `_pytestfixturefunction`
+        and verifies the underlying `func` is callable, which ensures fixtures with dependencies have
+        a valid callable signature suitable for pytest to invoke.
         """
         import app.ai_backend.conftest as conftest_module
 
@@ -154,10 +160,13 @@ class TestConftestFunctionality:
 
         def sample_fixture():
             """
-            A pytest fixture that provides a test resource string and records cleanup execution.
+            Provide a simple pytest fixture that yields a test resource string and records when teardown runs.
             
             Yields:
-                str: The test resource string.
+                str: A constant test resource value ("test_resource").
+            
+            Notes:
+                On teardown the fixture appends True to the external list `cleanup_called` to indicate cleanup executed.
             """
             resource = "test_resource"
             yield resource
@@ -193,9 +202,9 @@ class TestConftestFunctionality:
 
     def test_fixture_autouse(self):
         """
-        Verify that autouse fixtures in the conftest module are detected and do not cause errors during test execution.
+        Check that autouse fixtures in app.ai_backend.conftest can be discovered without error.
         
-        This test ensures that the presence or absence of autouse fixtures in `conftest.py` does not result in test failures.
+        Imports the conftest module, collects fixtures marked with pytest's `autouse=True`, and verifies discovery succeeds (the test passes as long as inspection does not raise).
         """
         import app.ai_backend.conftest as conftest_module
 
@@ -252,7 +261,12 @@ class TestConftestEdgeCases:
 
     def test_fixture_circular_dependency(self):
         """
-        Simulates fixture execution to verify that no circular dependencies exist by ensuring each fixture is called only once.
+        Verify that simple fixture-like functions do not form a circular dependency.
+        
+        This test simulates two small fixtures by appending identifiers to a shared
+        dependency_chain and invoking them in sequence. The assertion ensures each
+        fixture was called at most once (no repeated entries), which would indicate
+        a circular or repeated call pattern in this simplified simulation.
         """
         # This test ensures fixtures don't have circular dependencies
         # Pytest would catch this, but we can test the concept
@@ -261,7 +275,9 @@ class TestConftestEdgeCases:
 
         def fixture_a():
             """
-            A test fixture that appends 'a' to the dependency chain and returns 'a'.
+            Append 'a' to the shared dependency_chain and return 'a'.
+            
+            Appends the string 'a' to the module-level list-like object `dependency_chain` (this mutates shared state) and returns the string 'a'. `dependency_chain` must be defined and mutable in the surrounding scope.
             
             Returns:
                 str: The string 'a'.
@@ -271,10 +287,12 @@ class TestConftestEdgeCases:
 
         def fixture_b():
             """
-            Appends 'b' to the dependency chain and returns the string 'b'.
+            Append 'b' to the shared dependency_chain list and return the string 'b'.
+            
+            This function mutates an outer-scope list named `dependency_chain` by appending the marker `'b'`.
             
             Returns:
-                str: The string 'b'.
+                str: The string `'b'`.
             """
             dependency_chain.append('b')
             return 'b'
@@ -288,17 +306,21 @@ class TestConftestEdgeCases:
 
     def test_fixture_memory_leaks(self):
         """
-        Verify that a generator-based fixture yielding a large list does not cause memory leaks after cleanup and garbage collection.
+        Verify that a generator-style fixture that yields a large collection is cleaned up and does not retain memory after teardown.
+        
+        Simulates a yield-based fixture that allocates a sizable list, consumes the yielded value, advances the generator to trigger cleanup (StopIteration), and forces garbage collection. The test passes if execution completes without retained-object failures (reaching the final assertion).
         """
         import gc
 
         # Create a fixture that might leak memory
         def potentially_leaking_fixture():
             """
-            Yield a large list of integers to simulate memory allocation for memory leak testing.
+            Yield a large list to simulate a fixture that allocates significant memory.
             
-            Yields:
-                list: A list of integers from 0 to 999 for assessing memory management and fixture cleanup behavior.
+            This generator-style fixture yields a list of integers (0..999) for tests that
+            verify memory usage and cleanup behavior of yield-based fixtures. After the
+            consumer finishes, the fixture removes its reference to the list to allow
+            garbage collection.
             """
             large_data = [i for i in range(1000)]
             yield large_data
@@ -322,7 +344,9 @@ class TestConftestEdgeCases:
 
     def test_fixture_thread_safety(self):
         """
-        Verify that fixture-like operations can be executed concurrently in multiple threads without data loss or race conditions by ensuring all threads append their results as expected.
+        Verify that a simple fixture-like operation can run concurrently in multiple threads without lost or corrupted results.
+        
+        Runs multiple threads that each append a deterministic value to a shared list and asserts the list contains an entry from each thread (no missing or altered entries).
         """
         import threading
 
@@ -331,7 +355,9 @@ class TestConftestEdgeCases:
         def fixture_worker():
             # Simulate fixture usage in thread
             """
-            Appends a simulated fixture result to a shared list to emulate fixture usage in a multithreaded test scenario.
+            Append a simulated fixture result ("thread_result") to the shared `results` list to emulate fixture usage from a worker thread.
+            
+            This function is used by multithreaded tests and mutates the enclosing `results` list by appending the string "thread_result".
             """
             result = "thread_result"
             results.append(result)
@@ -359,10 +385,14 @@ class TestConftestEdgeCases:
 
         def resource_fixture():
             """
-            Simulates the creation and cleanup of a test resource to verify fixture lifecycle behavior.
+            Simulate creation and cleanup of a test resource for verifying fixture lifecycle behavior.
             
             Yields:
-                str: The string "resource" representing the active resource during the test.
+                str: The active resource value ("resource") to be used by the test.
+            
+            Side effects:
+                Sets resource_states['created'] = True when the resource is provided and
+                sets resource_states['cleaned'] = True after the fixture's teardown.
             """
             resource_states['created'] = True
             yield "resource"
@@ -390,10 +420,13 @@ class TestConftestEdgeCases:
 
         def failing_fixture():
             """
-            A generator-based fixture that yields the string "resource" and ensures cleanup logic executes on closure or exception.
+            Yield-based fixture that provides the string "resource" and ensures cleanup runs when the generator is closed or an exception occurs.
             
             Yields:
                 str: The string "resource".
+            
+            Notes:
+                Non-GeneratorExit exceptions raised while the fixture is active are propagated.
             """
             try:
                 yield "resource"
@@ -414,7 +447,9 @@ class TestConftestEdgeCases:
 
     def test_fixture_with_invalid_scope(self):
         """
-        Verify that only valid pytest fixture scopes are accepted and that invalid scopes are rejected.
+        Check that the test module recognizes the set of valid pytest fixture scopes and rejects an invalid scope.
+        
+        This test asserts that the canonical pytest fixture scopes ('function', 'class', 'module', 'session') include a valid example and do not include a clearly invalid value.
         """
         # pytest would catch this at runtime, but we can test the concept
         valid_scopes = ['function', 'class', 'module', 'session']
@@ -428,26 +463,30 @@ class TestConftestEdgeCases:
 
     def test_fixture_dependency_injection(self):
         """
-        Simulates fixture dependency injection by verifying that one fixture-like function can access and use the value from another.
+        Simulate fixture-style dependency injection: verify a dependent function can consume a value provided by another.
+        
+        Defines a simple provider function and a dependent function that calls it, then asserts the dependent result equals "dependent_on_dependency_value".
         """
 
         # Test that fixtures can properly inject dependencies
 
         def dependency_fixture():
             """
-            Return a static string value to simulate a fixture dependency in tests.
+            Return a static string used to simulate a fixture dependency in tests.
             
             Returns:
-                str: The string "dependency_value".
+                str: The literal "dependency_value".
             """
             return "dependency_value"
 
         def dependent_fixture():
             """
-            Return a string indicating this fixture depends on the value from `dependency_fixture`.
+            Return a string built from the value provided by `dependency_fixture`.
+            
+            Calls `dependency_fixture()` and returns "dependent_on_{dep}" where `{dep}` is the value returned by that fixture.
             
             Returns:
-                str: A string formatted as 'dependent_on_{dep}', where {dep} is the value from `dependency_fixture`.
+                str: Formatted string "dependent_on_{dep}".
             """
             dep = dependency_fixture()
             return f"dependent_on_{dep}"
@@ -485,7 +524,11 @@ class TestConftestIntegration:
 
     def test_conftest_with_actual_tests(self):
         """
-        Simulates the use of fixtures from conftest.py within a test function and verifies their accessibility and correct behavior.
+        Simulate a test that would consume conftest fixtures and assert successful execution.
+        
+        Defines a local mock test function that stands in for a real test using fixtures (e.g., `client`, `db`),
+        invokes it, and asserts the function returns True. This is a self-contained simulation and does not
+        interact with actual fixtures or external resources.
         """
 
         # This would typically use fixtures defined in conftest.py
@@ -547,7 +590,10 @@ class TestConftestIntegration:
 
     def test_conftest_database_integration(self):
         """
-        Verify that the mocked database setup, teardown, and rollback operations in conftest.py are executed successfully during integration tests.
+        Verify mocked database lifecycle operations used by conftest run as expected.
+        
+        Asserts that the mocked database operations for create_tables, drop_tables, and rollback
+        are all truthy, representing successful setup, teardown, and rollback behavior in integration tests.
         """
         # Test database setup and teardown
 

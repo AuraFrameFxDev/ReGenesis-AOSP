@@ -19,6 +19,6 @@ dependencies {
 }
 
 tasks.register("moduleCStatus") {
-    group = "aegenesis"
+    group = "dev.aurakai.auraframefx"
     doLast { println("📦 MODULE C - Ready (Java 24)") }
 }

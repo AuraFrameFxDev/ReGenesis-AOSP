@@ -63,20 +63,20 @@ gradlePlugin {
 dependencies {
     // Precompiled convention scripts use plugin classes at compile time
     compileOnly("com.android.tools.build:gradle:9.0.0-alpha02")
-    compileOnly("org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.20-RC2")
-    compileOnly("org.jetbrains.kotlin:kotlin-serialization:2.2.20-RC2")
-    compileOnly("org.jetbrains.kotlin:compose-compiler-gradle-plugin:2.2.20-RC2")
+    compileOnly("org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.20")
+    compileOnly("org.jetbrains.kotlin:kotlin-serialization:2.2.20")
+    compileOnly("org.jetbrains.kotlin:compose-compiler-gradle-plugin:2.2.20")
     compileOnly("com.google.dagger:hilt-android-gradle-plugin:2.57.1")
-    compileOnly("org.jetbrains.dokka:dokka-gradle-plugin:1.9.20")
+    compileOnly("org.jetbrains.dokka:dokka-gradle-plugin:2.0.0")
     compileOnly("io.gitlab.arturbosch.detekt:detekt-gradle-plugin:1.23.6")
     compileOnly("org.openapitools:openapi-generator-gradle-plugin:7.15.0")
-    compileOnly("com.google.devtools.ksp:com.google.devtools.ksp.gradle.plugin:2.2.20-RC-2.0.2")
-    compileOnly("com.vanniktech:gradle-maven-publish-plugin:0.25.2")
+    compileOnly("com.google.devtools.ksp:com.google.devtools.ksp.gradle.plugin:2.2.20-2.0.2")
+    implementation("com.vanniktech:gradle-maven-publish-plugin:0.34.0")
     
     // Testing - JUnit 5 (Jupiter)
-    testImplementation("org.junit.jupiter:junit-jupiter-api:5.10.1")
-    testImplementation("org.junit.jupiter:junit-jupiter-engine:5.10.1")
-    testImplementation("org.jetbrains.kotlin:kotlin-test-junit5:2.2.20-RC2")
+    testImplementation("org.junit.jupiter:junit-jupiter-api:5.13.4")
+    testImplementation("org.junit.jupiter:junit-jupiter-engine:5.13.4")
+    testImplementation("org.jetbrains.kotlin:kotlin-test-junit5:2.2.20")
 }
 
 // Configure tests to use JUnit 5

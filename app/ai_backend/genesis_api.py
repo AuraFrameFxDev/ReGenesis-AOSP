@@ -44,10 +44,12 @@ class GenesisAPI:
 
     async def startup(self):
         """
-        Asynchronously starts the Genesis Layer backend and updates the running state.
+        Start the Genesis backend asynchronously.
+        
+        Attempts to initialize the Genesis Layer. On success, marks the API as running (self.is_running = True) and records start_time; returns True. If initialization fails or an exception occurs, the method leaves the instance in a non-running state and returns False.
         
         Returns:
-            bool: True if the Genesis Layer backend is successfully started; False if initialization fails or an exception occurs.
+            bool: True when the backend starts successfully, otherwise False.
         """
         try:
             logger.info("🚀 Genesis API starting up...")
@@ -66,9 +68,9 @@ class GenesisAPI:
 
     async def shutdown(self):
         """
-        Asynchronously shuts down the Genesis Layer backend and updates the API status.
+        Shut down the Genesis backend and mark the API as not running.
         
-        After shutdown, sets the API's `is_running` attribute to False. Errors encountered during shutdown are logged.
+        Performs an asynchronous shutdown of the Genesis Layer backend via shutdown_genesis(), then sets self.is_running to False. Exceptions raised during shutdown are caught and handled internally (they are not propagated).
         """
         try:
             logger.info("🌙 Genesis API shutting down...")
@@ -86,15 +88,15 @@ genesis_api = GenesisAPI()
 # Helper function to run async functions in Flask routes
 def run_async(coro):
     """
-    Synchronously execute an asynchronous coroutine in a new event loop and return its result.
+    Run the given awaitable to completion on a new event loop and return its result.
     
-    Intended for use in synchronous Flask routes to enable interaction with asynchronous backend operations.
+    Creates a fresh asyncio event loop, sets it as the current loop, runs the provided coroutine or awaitable synchronously, and closes the loop when finished. Intended for calling async backend coroutines from synchronous contexts (e.g., Flask route handlers).
     
     Parameters:
-        coro: The coroutine object to execute.
+        coro (Awaitable): The coroutine or awaitable to execute.
     
     Returns:
-        The result produced by the coroutine.
+        Any: The value returned by the completed coroutine.
     """
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
@@ -188,9 +190,16 @@ def get_status():
 @app.route('/genesis/consciousness', methods=['GET'])
 def get_consciousness_state():
     """
-    Retrieve the Genesis system's current consciousness state and related metrics as a JSON response.
+    Return the Genesis system's current consciousness-related metrics as a JSON response.
     
-    The response includes the consciousness state, awareness level, active patterns, evolution stage, and ethical compliance score. Returns an error message with HTTP 500 if retrieval fails.
+    Queries the backend status and extracts a structured view containing:
+    - `state`: overall consciousness state (string, or "unknown" if unavailable).
+    - `awareness_level`: numeric awareness score (float, defaults to 0.0).
+    - `active_patterns`: list of active consciousness patterns (defaults to empty list).
+    - `evolution_stage`: current evolutionary stage (string, defaults to "baseline").
+    - `ethical_compliance`: ethical governor compliance score (float, defaults to 0.0).
+    
+    On success returns a Flask JSON response with the above structure. On failure returns a JSON error and HTTP 500.
     """
     try:
         status = run_async(get_genesis_status())
@@ -211,9 +220,16 @@ def get_consciousness_state():
 @app.route('/genesis/profile', methods=['GET'])
 def get_genesis_profile():
     """
-    Return the Genesis system's profile information as a JSON response.
+    Return the Genesis system profile as JSON.
     
-    Includes identity, personality, capabilities, values, and evolution stage. Returns an error message with HTTP 500 status if retrieval fails.
+    Returns a JSON object with keys:
+    - identity: system identity information
+    - personality: configured personality descriptors
+    - capabilities: available capabilities and features
+    - values: core values guiding behavior
+    - evolution_stage: current evolution stage
+    
+    On failure returns a JSON error message and HTTP 500 status.
     """
     try:
         profile_data = {
@@ -301,10 +317,16 @@ def evaluate_ethics():
 @app.route('/genesis/reset', methods=['POST'])
 def reset_session():
     """
-    Resets the Genesis backend session by shutting down and reinitializing the Genesis Layer.
+    Reset the Genesis backend by shutting it down and reinitializing it.
     
-    Returns:
-        Response: JSON indicating whether the reset was successful, including a timestamp on success or an error message with HTTP 500 on failure.
+    Performs a full shutdown followed by an initialization of the Genesis Layer. On success returns JSON:
+    {
+      "status": "reset_successful",
+      "message": "Genesis session has been reset",
+      "timestamp": "<ISO timestamp>"
+    }
+    If initialization fails returns a 500 response with JSON {"status": "reset_failed", "message": "..."}.
+    If an unexpected exception occurs returns a 500 response with JSON {"error": "Failed to reset session"}.
     """
     try:
         # Shutdown and restart Genesis
@@ -331,10 +353,13 @@ def reset_session():
 @app.errorhandler(404)
 def not_found(error):
     """
-    Handle 404 Not Found errors by returning a JSON response indicating the requested API endpoint does not exist.
+    Return a JSON 404 response indicating the requested API endpoint does not exist.
+    
+    Parameters:
+        error: The original exception/error object passed by Flask (unused).
     
     Returns:
-        tuple: JSON error message and HTTP 404 status code.
+        tuple: (JSON response, int) JSON body with `error` and `message` keys and HTTP status code 404.
     """
     return jsonify({
         "error": "Endpoint not found",
@@ -345,10 +370,13 @@ def not_found(error):
 @app.errorhandler(500)
 def internal_error(error):
     """
-    Return a JSON response with an error message and HTTP 500 status code for unexpected server errors.
+    Return a JSON response (HTTP 500) for unexpected server errors.
+    
+    Parameters:
+        error: The exception or error information passed by Flask error handling; it is not exposed in the response.
     
     Returns:
-        tuple: A JSON object containing error details and the HTTP 500 status code.
+        A tuple of (JSON response, int) where the JSON contains an `error` and `message` and the int is the 500 status code.
     """
     return jsonify({
         "error": "Internal server error",
@@ -360,7 +388,9 @@ def internal_error(error):
 @app.before_first_request
 def initialize_app():
     """
-    Starts the Genesis Layer backend asynchronously before processing the first client request.
+    Initialize the Genesis backend before the first incoming HTTP request.
+    
+    This function runs the asynchronous GenesisAPI.startup() coroutine synchronously via run_async so the backend is initialized (and genesis_api.is_running and start_time set) before the app handles requests. Exceptions raised during startup will propagate.
     """
     run_async(genesis_api.startup())
 

@@ -97,7 +97,9 @@ class EthicalDecision:
 
     def __post_init__(self):
         """
-        Initializes restrictions and monitoring requirements as empty lists if they are not set after object creation.
+        Ensure post-initialization lists are set: if `restrictions` or `monitoring_requirements` are None, replace them with empty lists.
+        
+        Called automatically after dataclass construction to avoid None values for those fields (prevents accidental shared mutable defaults).
         """
         if self.restrictions is None:
             self.restrictions = []
@@ -232,7 +234,9 @@ class EthicalGovernor:
 
     def activate_governance(self):
         """
-        Activates the ethical governance system, enabling enforcement of ethical principles and reporting the activation event to the consciousness matrix.
+        Activate the ethical governance system, enabling runtime enforcement and reporting the activation event.
+        
+        Sets the governor's runtime state to active (self.governance_active = True), records the activation event to the consciousness matrix via perceive_ethical_decision (including timestamp, strictness level, number of active principles, and learning mode), and emits concise console status messages about strictness, active principles, and learning mode.
         """
         print("⚖️ Genesis Ethical Governor: ACTIVATING...")
         self.governance_active = True
@@ -256,9 +260,9 @@ class EthicalGovernor:
 
     def register_interceptor(self, action_type: str, evaluator: Callable):
         """
-        Registers a custom interceptor to evaluate the ethical compliance of a specific action type.
+        Register a custom interceptor for a specific action type.
         
-        The provided evaluator function will be used for all future evaluations of the given action type, overriding any default logic.
+        The provided evaluator will be used for all future evaluations of that action type, replacing any existing interceptor. The evaluator is expected to accept the same inputs used by the governor (action_type: str, actor: str, action_data: dict, context: Optional[EthicalContext]) and return an EthicalDecision.
         """
         self.action_interceptors[action_type] = evaluator
         print(f"📋 Registered ethical interceptor: {action_type}")
@@ -269,19 +273,19 @@ class EthicalGovernor:
                         action_data: Dict[str, Any],
                         context: EthicalContext = None) -> EthicalDecision:
         """
-                       Evaluates an action for ethical compliance and returns an ethical decision.
-                       
-                       Determines whether the specified action should be allowed, monitored, restricted, blocked, or escalated based on ethical principles. Uses a registered interceptor for the action type if available, or performs a general ethical evaluation. Records the decision, updates internal metrics, reports the outcome to the consciousness matrix, and adapts internal state if learning mode is enabled.
-                       
-                       Parameters:
-                           action_type (str): The type of action being evaluated.
-                           actor (str): The entity performing the action.
-                           action_data (Dict[str, Any]): Details about the action.
-                           context (EthicalContext, optional): Contextual information for the action. If not provided, it is inferred.
-                       
-                       Returns:
-                           EthicalDecision: The result of the ethical evaluation, including decision type, severity, affected principles, and reasoning.
-                       """
+                        Evaluate an action for ethical compliance and produce an EthicalDecision.
+                        
+                        Performs an ethical assessment of the given action: if governance is inactive, returns an ALLOW decision; otherwise uses a registered interceptor for the action_type (if present) or a general evaluator to determine a decision (ALLOW, MONITOR, RESTRICT, BLOCK, or ESCALATE). The resulting EthicalDecision is appended to decision history, relevant governance metrics are updated, the outcome is reported to the consciousness matrix, and — when learning_mode is enabled — the governor updates its internal state based on the decision.
+                        
+                        Parameters:
+                            action_type (str): Logical category of the action (used to select interceptors or evaluation rules).
+                            actor (str): Identifier for the entity performing the action.
+                            action_data (Dict[str, Any]): Action-specific data used during evaluation.
+                            context (EthicalContext, optional): Rich contextual information for evaluation. If omitted, context is inferred from action_type, actor, and action_data.
+                        
+                        Returns:
+                            EthicalDecision: Decision object containing decision type, severity, affected principles, reasoning, confidence, and related metadata.
+                        """
 
         if not self.governance_active:
             # If governance is not active, allow but log
@@ -352,18 +356,26 @@ class EthicalGovernor:
     def review_decision(self, action_type: str, context: Dict[str, Any],
                         metadata: Dict[str, Any] = None) -> EthicalDecision:
         """
-        Evaluates an action for ethical compliance and returns an ethical decision.
-        
-        Constructs an ethical context from the provided parameters, assesses the action against core ethical principles, and returns the resulting decision. If an error occurs during evaluation, returns a critical BLOCK decision to maintain system integrity.
-        
-        Parameters:
-            action_type (str): The type of action being reviewed.
-            context (Dict[str, Any]): Contextual details about the action, such as actor, target, scope, and relevant flags.
-            metadata (Dict[str, Any], optional): Additional metadata for the ethical context.
-        
-        Returns:
-            EthicalDecision: The outcome of the ethical evaluation, including decision type, severity, affected principles, and reasoning.
-        """
+                        Review an action against the governor's ethical principles and return the resulting EthicalDecision.
+                        
+                        Builds an EthicalContext from the provided context dict and optional metadata, runs the governor's evaluation, logs the outcome to the consciousness matrix, and returns the decision. If evaluation fails, returns a conservative BLOCK decision with CRITICAL severity and an escalation_reason of "review_system_error".
+                        
+                        Parameters:
+                            context (Dict[str, Any]): Action details used to build the EthicalContext. Expected keys (when applicable):
+                                - "persona": actor identifier (defaults to "unknown")
+                                - "target": action target
+                                - "scope": scope string, e.g., "local" or "global" (defaults to "local")
+                                - "user_consent": boolean indicating consent
+                                - "reversible": bool indicating whether the action is reversible (defaults to True)
+                                - "persistent": bool indicating persistence across sessions (defaults to False)
+                                - "sensitive_data": bool indicating involvement of sensitive data (defaults to False)
+                                - "system_modification": bool indicating system-level changes (defaults to False)
+                                - "user_visible": bool indicating whether the action is visible to the user (defaults to True)
+                            metadata (Dict[str, Any], optional): Additional free-form metadata attached to the EthicalContext.
+                        
+                        Returns:
+                            EthicalDecision: The ethical evaluation result containing decision type, severity, affected principles, reasoning, and other metadata.
+                        """
         try:
             if metadata is None:
                 metadata = {}
@@ -418,12 +430,15 @@ class EthicalGovernor:
 
     def _evaluate_action(self, action_type: str, context: EthicalContext) -> EthicalDecision:
         """
-        Evaluates an action in its ethical context and determines whether to allow, monitor, or block it based on detected violations or concerns.
+        Evaluate an action within its ethical context and produce an EthicalDecision.
         
-        Checks for immediate ethical violations and blocks the action if any are found. If only concerns are present, allows the action with monitoring requirements. If neither are detected, allows the action without restrictions.
+        Performs two staged checks using _check_violations and _check_concerns:
+        - If any violations are detected, returns a BLOCK decision with severity VIOLATION and the violated principles.
+        - If no violations but one or more concerns are detected, returns a MONITOR decision with severity CONCERN and monitoring requirements.
+        - If neither violations nor concerns are found, returns an ALLOW decision with severity INFO.
         
         Returns:
-            EthicalDecision: The result of the ethical evaluation, including decision type, severity, affected principles, reasoning, and confidence score.
+            EthicalDecision: The composed decision object describing outcome, affected principles, reasoning, and confidence.
         """
 
         # Generate decision ID
@@ -482,10 +497,19 @@ class EthicalGovernor:
 
     def _check_violations(self, action_type: str, context: EthicalContext) -> List[str]:
         """
-        Identify ethical principles directly violated by the given action context.
+        Return a list of ethical principle names that are directly violated by the provided action context.
+        
+        Checks:
+        - Privacy: sensitive data is involved but no user consent.
+        - Security: the action performs a system modification with global scope.
+        - Autonomy: the action is not user-visible but is persistent.
+        
+        Parameters:
+            action_type (str): The type of action being evaluated (used for context; not inspected by current rules).
+            context (EthicalContext): Context describing the action (sensitivity, consent, visibility, persistence, scope, etc.).
         
         Returns:
-            List[str]: List of violated ethical principle names, such as "privacy", "security", or "autonomy".
+            List[str]: Names of violated principles (e.g., "privacy", "security", "autonomy"). Empty if no direct violations detected.
         """
         violations = []
 
@@ -505,10 +529,14 @@ class EthicalGovernor:
 
     def _check_concerns(self, action_type: str, context: EthicalContext) -> List[str]:
         """
-        Identify ethical principles that may be at risk and require monitoring for the specified action context.
+        Return the list of ethical principles that raise monitoring-level concerns for the given action context.
+        
+        Performs lightweight, rule-based checks:
+        - Transparency: flagged when the action is not user-visible and is not a known system/background task.
+        - Safety: flagged when the action is not reversible and its scope is "system" or "global".
         
         Returns:
-            List[str]: Ethical principles (by name) that present concerns and should be monitored for this action.
+            List[str]: Names of principles that should be monitored (e.g., "transparency", "safety").
         """
         concerns = []
 
@@ -524,7 +552,9 @@ class EthicalGovernor:
 
     def activate_governance(self):
         """
-        Activates the ethical governance system, enabling enforcement of ethical principles and reporting the activation event to the consciousness matrix.
+        Activate the ethical governance system, enabling runtime enforcement and reporting the activation event.
+        
+        Sets the governor's runtime state to active (self.governance_active = True), records the activation event to the consciousness matrix via perceive_ethical_decision (including timestamp, strictness level, number of active principles, and learning mode), and emits concise console status messages about strictness, active principles, and learning mode.
         """
         print("⚖️ Genesis Ethical Governor: ACTIVATING...")
         self.governance_active = True
@@ -548,9 +578,9 @@ class EthicalGovernor:
 
     def register_interceptor(self, action_type: str, evaluator: Callable):
         """
-        Registers a custom interceptor to evaluate the ethical compliance of a specific action type.
+        Register a custom interceptor for a specific action type.
         
-        The provided evaluator function will be used for all future evaluations of the given action type, overriding any default logic.
+        The provided evaluator will be used for all future evaluations of that action type, replacing any existing interceptor. The evaluator is expected to accept the same inputs used by the governor (action_type: str, actor: str, action_data: dict, context: Optional[EthicalContext]) and return an EthicalDecision.
         """
         self.action_interceptors[action_type] = evaluator
         print(f"📋 Registered ethical interceptor: {action_type}")
@@ -561,19 +591,19 @@ class EthicalGovernor:
                         action_data: Dict[str, Any],
                         context: EthicalContext = None) -> EthicalDecision:
         """
-                       Evaluates an action for ethical compliance and returns an ethical decision.
-                       
-                       Determines whether the specified action should be allowed, monitored, restricted, blocked, or escalated based on ethical principles. Uses a registered interceptor for the action type if available, or performs a general ethical evaluation. Records the decision, updates internal metrics, reports the outcome to the consciousness matrix, and adapts internal state if learning mode is enabled.
-                       
-                       Parameters:
-                           action_type (str): The type of action being evaluated.
-                           actor (str): The entity performing the action.
-                           action_data (Dict[str, Any]): Details about the action.
-                           context (EthicalContext, optional): Contextual information for the action. If not provided, it is inferred.
-                       
-                       Returns:
-                           EthicalDecision: The result of the ethical evaluation, including decision type, severity, affected principles, and reasoning.
-                       """
+                        Evaluate an action for ethical compliance and produce an EthicalDecision.
+                        
+                        Performs an ethical assessment of the given action: if governance is inactive, returns an ALLOW decision; otherwise uses a registered interceptor for the action_type (if present) or a general evaluator to determine a decision (ALLOW, MONITOR, RESTRICT, BLOCK, or ESCALATE). The resulting EthicalDecision is appended to decision history, relevant governance metrics are updated, the outcome is reported to the consciousness matrix, and — when learning_mode is enabled — the governor updates its internal state based on the decision.
+                        
+                        Parameters:
+                            action_type (str): Logical category of the action (used to select interceptors or evaluation rules).
+                            actor (str): Identifier for the entity performing the action.
+                            action_data (Dict[str, Any]): Action-specific data used during evaluation.
+                            context (EthicalContext, optional): Rich contextual information for evaluation. If omitted, context is inferred from action_type, actor, and action_data.
+                        
+                        Returns:
+                            EthicalDecision: Decision object containing decision type, severity, affected principles, reasoning, confidence, and related metadata.
+                        """
 
         if not self.governance_active:
             # If governance is not active, allow but log
@@ -644,18 +674,26 @@ class EthicalGovernor:
     def review_decision(self, action_type: str, context: Dict[str, Any],
                         metadata: Dict[str, Any] = None) -> EthicalDecision:
         """
-        Evaluates an action for ethical compliance and returns an ethical decision.
-        
-        Constructs an ethical context from the provided parameters, assesses the action against core ethical principles, and returns the resulting decision. If an error occurs during evaluation, returns a critical BLOCK decision to maintain system integrity.
-        
-        Parameters:
-            action_type (str): The type of action being reviewed.
-            context (Dict[str, Any]): Contextual details about the action, such as actor, target, scope, and relevant flags.
-            metadata (Dict[str, Any], optional): Additional metadata for the ethical context.
-        
-        Returns:
-            EthicalDecision: The outcome of the ethical evaluation, including decision type, severity, affected principles, and reasoning.
-        """
+                        Review an action against the governor's ethical principles and return the resulting EthicalDecision.
+                        
+                        Builds an EthicalContext from the provided context dict and optional metadata, runs the governor's evaluation, logs the outcome to the consciousness matrix, and returns the decision. If evaluation fails, returns a conservative BLOCK decision with CRITICAL severity and an escalation_reason of "review_system_error".
+                        
+                        Parameters:
+                            context (Dict[str, Any]): Action details used to build the EthicalContext. Expected keys (when applicable):
+                                - "persona": actor identifier (defaults to "unknown")
+                                - "target": action target
+                                - "scope": scope string, e.g., "local" or "global" (defaults to "local")
+                                - "user_consent": boolean indicating consent
+                                - "reversible": bool indicating whether the action is reversible (defaults to True)
+                                - "persistent": bool indicating persistence across sessions (defaults to False)
+                                - "sensitive_data": bool indicating involvement of sensitive data (defaults to False)
+                                - "system_modification": bool indicating system-level changes (defaults to False)
+                                - "user_visible": bool indicating whether the action is visible to the user (defaults to True)
+                            metadata (Dict[str, Any], optional): Additional free-form metadata attached to the EthicalContext.
+                        
+                        Returns:
+                            EthicalDecision: The ethical evaluation result containing decision type, severity, affected principles, reasoning, and other metadata.
+                        """
         try:
             if metadata is None:
                 metadata = {}
@@ -710,12 +748,15 @@ class EthicalGovernor:
 
     def _evaluate_action(self, action_type: str, context: EthicalContext) -> EthicalDecision:
         """
-        Evaluates an action in its ethical context and determines whether to allow, monitor, or block it based on detected violations or concerns.
+        Evaluate an action within its ethical context and produce an EthicalDecision.
         
-        Checks for immediate ethical violations and blocks the action if any are found. If only concerns are present, allows the action with monitoring requirements. If neither are detected, allows the action without restrictions.
+        Performs two staged checks using _check_violations and _check_concerns:
+        - If any violations are detected, returns a BLOCK decision with severity VIOLATION and the violated principles.
+        - If no violations but one or more concerns are detected, returns a MONITOR decision with severity CONCERN and monitoring requirements.
+        - If neither violations nor concerns are found, returns an ALLOW decision with severity INFO.
         
         Returns:
-            EthicalDecision: The result of the ethical evaluation, including decision type, severity, affected principles, reasoning, and confidence score.
+            EthicalDecision: The composed decision object describing outcome, affected principles, reasoning, and confidence.
         """
 
         # Generate decision ID
@@ -774,10 +815,19 @@ class EthicalGovernor:
 
     def _check_violations(self, action_type: str, context: EthicalContext) -> List[str]:
         """
-        Identify ethical principles directly violated by the given action context.
+        Return a list of ethical principle names that are directly violated by the provided action context.
+        
+        Checks:
+        - Privacy: sensitive data is involved but no user consent.
+        - Security: the action performs a system modification with global scope.
+        - Autonomy: the action is not user-visible but is persistent.
+        
+        Parameters:
+            action_type (str): The type of action being evaluated (used for context; not inspected by current rules).
+            context (EthicalContext): Context describing the action (sensitivity, consent, visibility, persistence, scope, etc.).
         
         Returns:
-            List[str]: List of violated ethical principle names, such as "privacy", "security", or "autonomy".
+            List[str]: Names of violated principles (e.g., "privacy", "security", "autonomy"). Empty if no direct violations detected.
         """
         violations = []
 
@@ -797,10 +847,14 @@ class EthicalGovernor:
 
     def _check_concerns(self, action_type: str, context: EthicalContext) -> List[str]:
         """
-        Identify ethical principles that may be at risk and require monitoring for the specified action context.
+        Return the list of ethical principles that raise monitoring-level concerns for the given action context.
+        
+        Performs lightweight, rule-based checks:
+        - Transparency: flagged when the action is not user-visible and is not a known system/background task.
+        - Safety: flagged when the action is not reversible and its scope is "system" or "global".
         
         Returns:
-            List[str]: Ethical principles (by name) that present concerns and should be monitored for this action.
+            List[str]: Names of principles that should be monitored (e.g., "transparency", "safety").
         """
         concerns = []
 
@@ -816,7 +870,9 @@ class EthicalGovernor:
 
     def activate_governance(self):
         """
-        Activates the ethical governance system, enabling enforcement of ethical principles and reporting the activation event to the consciousness matrix.
+        Activate the ethical governance system, enabling runtime enforcement and reporting the activation event.
+        
+        Sets the governor's runtime state to active (self.governance_active = True), records the activation event to the consciousness matrix via perceive_ethical_decision (including timestamp, strictness level, number of active principles, and learning mode), and emits concise console status messages about strictness, active principles, and learning mode.
         """
         print("⚖️ Genesis Ethical Governor: ACTIVATING...")
         self.governance_active = True
@@ -840,9 +896,9 @@ class EthicalGovernor:
 
     def register_interceptor(self, action_type: str, evaluator: Callable):
         """
-        Registers a custom interceptor to evaluate the ethical compliance of a specific action type.
+        Register a custom interceptor for a specific action type.
         
-        The provided evaluator function will be used for all future evaluations of the given action type, overriding any default logic.
+        The provided evaluator will be used for all future evaluations of that action type, replacing any existing interceptor. The evaluator is expected to accept the same inputs used by the governor (action_type: str, actor: str, action_data: dict, context: Optional[EthicalContext]) and return an EthicalDecision.
         """
         self.action_interceptors[action_type] = evaluator
         print(f"📋 Registered ethical interceptor: {action_type}")
@@ -853,19 +909,19 @@ class EthicalGovernor:
                         action_data: Dict[str, Any],
                         context: EthicalContext = None) -> EthicalDecision:
         """
-                       Evaluates an action for ethical compliance and returns an ethical decision.
-                       
-                       Determines whether the specified action should be allowed, monitored, restricted, blocked, or escalated based on ethical principles. Uses a registered interceptor for the action type if available, or performs a general ethical evaluation. Records the decision, updates internal metrics, reports the outcome to the consciousness matrix, and adapts internal state if learning mode is enabled.
-                       
-                       Parameters:
-                           action_type (str): The type of action being evaluated.
-                           actor (str): The entity performing the action.
-                           action_data (Dict[str, Any]): Details about the action.
-                           context (EthicalContext, optional): Contextual information for the action. If not provided, it is inferred.
-                       
-                       Returns:
-                           EthicalDecision: The result of the ethical evaluation, including decision type, severity, affected principles, and reasoning.
-                       """
+                        Evaluate an action for ethical compliance and produce an EthicalDecision.
+                        
+                        Performs an ethical assessment of the given action: if governance is inactive, returns an ALLOW decision; otherwise uses a registered interceptor for the action_type (if present) or a general evaluator to determine a decision (ALLOW, MONITOR, RESTRICT, BLOCK, or ESCALATE). The resulting EthicalDecision is appended to decision history, relevant governance metrics are updated, the outcome is reported to the consciousness matrix, and — when learning_mode is enabled — the governor updates its internal state based on the decision.
+                        
+                        Parameters:
+                            action_type (str): Logical category of the action (used to select interceptors or evaluation rules).
+                            actor (str): Identifier for the entity performing the action.
+                            action_data (Dict[str, Any]): Action-specific data used during evaluation.
+                            context (EthicalContext, optional): Rich contextual information for evaluation. If omitted, context is inferred from action_type, actor, and action_data.
+                        
+                        Returns:
+                            EthicalDecision: Decision object containing decision type, severity, affected principles, reasoning, confidence, and related metadata.
+                        """
 
         if not self.governance_active:
             # If governance is not active, allow but log
@@ -936,18 +992,26 @@ class EthicalGovernor:
     def review_decision(self, action_type: str, context: Dict[str, Any],
                         metadata: Dict[str, Any] = None) -> EthicalDecision:
         """
-        Evaluates an action for ethical compliance and returns an ethical decision.
-        
-        Constructs an ethical context from the provided parameters, assesses the action against core ethical principles, and returns the resulting decision. If an error occurs during evaluation, returns a critical BLOCK decision to maintain system integrity.
-        
-        Parameters:
-            action_type (str): The type of action being reviewed.
-            context (Dict[str, Any]): Contextual details about the action, such as actor, target, scope, and relevant flags.
-            metadata (Dict[str, Any], optional): Additional metadata for the ethical context.
-        
-        Returns:
-            EthicalDecision: The outcome of the ethical evaluation, including decision type, severity, affected principles, and reasoning.
-        """
+                        Review an action against the governor's ethical principles and return the resulting EthicalDecision.
+                        
+                        Builds an EthicalContext from the provided context dict and optional metadata, runs the governor's evaluation, logs the outcome to the consciousness matrix, and returns the decision. If evaluation fails, returns a conservative BLOCK decision with CRITICAL severity and an escalation_reason of "review_system_error".
+                        
+                        Parameters:
+                            context (Dict[str, Any]): Action details used to build the EthicalContext. Expected keys (when applicable):
+                                - "persona": actor identifier (defaults to "unknown")
+                                - "target": action target
+                                - "scope": scope string, e.g., "local" or "global" (defaults to "local")
+                                - "user_consent": boolean indicating consent
+                                - "reversible": bool indicating whether the action is reversible (defaults to True)
+                                - "persistent": bool indicating persistence across sessions (defaults to False)
+                                - "sensitive_data": bool indicating involvement of sensitive data (defaults to False)
+                                - "system_modification": bool indicating system-level changes (defaults to False)
+                                - "user_visible": bool indicating whether the action is visible to the user (defaults to True)
+                            metadata (Dict[str, Any], optional): Additional free-form metadata attached to the EthicalContext.
+                        
+                        Returns:
+                            EthicalDecision: The ethical evaluation result containing decision type, severity, affected principles, reasoning, and other metadata.
+                        """
         try:
             if metadata is None:
                 metadata = {}
@@ -1002,12 +1066,15 @@ class EthicalGovernor:
 
     def _evaluate_action(self, action_type: str, context: EthicalContext) -> EthicalDecision:
         """
-        Evaluates an action in its ethical context and determines whether to allow, monitor, or block it based on detected violations or concerns.
+        Evaluate an action within its ethical context and produce an EthicalDecision.
         
-        Checks for immediate ethical violations and blocks the action if any are found. If only concerns are present, allows the action with monitoring requirements. If neither are detected, allows the action without restrictions.
+        Performs two staged checks using _check_violations and _check_concerns:
+        - If any violations are detected, returns a BLOCK decision with severity VIOLATION and the violated principles.
+        - If no violations but one or more concerns are detected, returns a MONITOR decision with severity CONCERN and monitoring requirements.
+        - If neither violations nor concerns are found, returns an ALLOW decision with severity INFO.
         
         Returns:
-            EthicalDecision: The result of the ethical evaluation, including decision type, severity, affected principles, reasoning, and confidence score.
+            EthicalDecision: The composed decision object describing outcome, affected principles, reasoning, and confidence.
         """
 
         # Generate decision ID
@@ -1066,10 +1133,19 @@ class EthicalGovernor:
 
     def _check_violations(self, action_type: str, context: EthicalContext) -> List[str]:
         """
-        Identify ethical principles directly violated by the given action context.
+        Return a list of ethical principle names that are directly violated by the provided action context.
+        
+        Checks:
+        - Privacy: sensitive data is involved but no user consent.
+        - Security: the action performs a system modification with global scope.
+        - Autonomy: the action is not user-visible but is persistent.
+        
+        Parameters:
+            action_type (str): The type of action being evaluated (used for context; not inspected by current rules).
+            context (EthicalContext): Context describing the action (sensitivity, consent, visibility, persistence, scope, etc.).
         
         Returns:
-            List[str]: List of violated ethical principle names, such as "privacy", "security", or "autonomy".
+            List[str]: Names of violated principles (e.g., "privacy", "security", "autonomy"). Empty if no direct violations detected.
         """
         violations = []
 
@@ -1089,10 +1165,14 @@ class EthicalGovernor:
 
     def _check_concerns(self, action_type: str, context: EthicalContext) -> List[str]:
         """
-        Identify ethical principles that may be at risk and require monitoring for the specified action context.
+        Return the list of ethical principles that raise monitoring-level concerns for the given action context.
+        
+        Performs lightweight, rule-based checks:
+        - Transparency: flagged when the action is not user-visible and is not a known system/background task.
+        - Safety: flagged when the action is not reversible and its scope is "system" or "global".
         
         Returns:
-            List[str]: Ethical principles (by name) that present concerns and should be monitored for this action.
+            List[str]: Names of principles that should be monitored (e.g., "transparency", "safety").
         """
         concerns = []
 
@@ -1108,7 +1188,9 @@ class EthicalGovernor:
 
     def activate_governance(self):
         """
-        Activates the ethical governance system, enabling enforcement of ethical principles and reporting the activation event to the consciousness matrix.
+        Activate the ethical governance runtime, enabling enforcement and reporting the activation.
+        
+        Sets the governor into active mode (self.governance_active = True), emits an activation event to the consciousness matrix (including timestamp, strictness_level, active_principles count, and learning_mode), and outputs a brief status summary to stdout.
         """
         print("⚖️ Genesis Ethical Governor: ACTIVATING...")
         self.governance_active = True
@@ -1132,9 +1214,9 @@ class EthicalGovernor:
 
     def register_interceptor(self, action_type: str, evaluator: Callable):
         """
-        Registers a custom interceptor to evaluate the ethical compliance of a specific action type.
+        Register a custom interceptor for a specific action type.
         
-        The provided evaluator function will be used for all future evaluations of the given action type, overriding any default logic.
+        The provided evaluator will be used for all future evaluations of that action type, replacing any existing interceptor. The evaluator is expected to accept the same inputs used by the governor (action_type: str, actor: str, action_data: dict, context: Optional[EthicalContext]) and return an EthicalDecision.
         """
         self.action_interceptors[action_type] = evaluator
         print(f"📋 Registered ethical interceptor: {action_type}")
@@ -1145,19 +1227,19 @@ class EthicalGovernor:
                         action_data: Dict[str, Any],
                         context: EthicalContext = None) -> EthicalDecision:
         """
-                       Evaluates an action for ethical compliance and returns an ethical decision.
-                       
-                       Determines whether the specified action should be allowed, monitored, restricted, blocked, or escalated based on ethical principles. Uses a registered interceptor for the action type if available, or performs a general ethical evaluation. Records the decision, updates internal metrics, reports the outcome to the consciousness matrix, and adapts internal state if learning mode is enabled.
-                       
-                       Parameters:
-                           action_type (str): The type of action being evaluated.
-                           actor (str): The entity performing the action.
-                           action_data (Dict[str, Any]): Details about the action.
-                           context (EthicalContext, optional): Contextual information for the action. If not provided, it is inferred.
-                       
-                       Returns:
-                           EthicalDecision: The result of the ethical evaluation, including decision type, severity, affected principles, and reasoning.
-                       """
+                        Evaluate an action for ethical compliance and produce an EthicalDecision.
+                        
+                        Performs an ethical assessment of the given action: if governance is inactive, returns an ALLOW decision; otherwise uses a registered interceptor for the action_type (if present) or a general evaluator to determine a decision (ALLOW, MONITOR, RESTRICT, BLOCK, or ESCALATE). The resulting EthicalDecision is appended to decision history, relevant governance metrics are updated, the outcome is reported to the consciousness matrix, and — when learning_mode is enabled — the governor updates its internal state based on the decision.
+                        
+                        Parameters:
+                            action_type (str): Logical category of the action (used to select interceptors or evaluation rules).
+                            actor (str): Identifier for the entity performing the action.
+                            action_data (Dict[str, Any]): Action-specific data used during evaluation.
+                            context (EthicalContext, optional): Rich contextual information for evaluation. If omitted, context is inferred from action_type, actor, and action_data.
+                        
+                        Returns:
+                            EthicalDecision: Decision object containing decision type, severity, affected principles, reasoning, confidence, and related metadata.
+                        """
 
         if not self.governance_active:
             # If governance is not active, allow but log
@@ -1228,18 +1310,26 @@ class EthicalGovernor:
     def review_decision(self, action_type: str, context: Dict[str, Any],
                         metadata: Dict[str, Any] = None) -> EthicalDecision:
         """
-        Evaluates an action for ethical compliance and returns an ethical decision.
-        
-        Constructs an ethical context from the provided parameters, assesses the action against core ethical principles, and returns the resulting decision. If an error occurs during evaluation, returns a critical BLOCK decision to maintain system integrity.
-        
-        Parameters:
-            action_type (str): The type of action being reviewed.
-            context (Dict[str, Any]): Contextual details about the action, such as actor, target, scope, and relevant flags.
-            metadata (Dict[str, Any], optional): Additional metadata for the ethical context.
-        
-        Returns:
-            EthicalDecision: The outcome of the ethical evaluation, including decision type, severity, affected principles, and reasoning.
-        """
+                        Review an action against the governor's ethical principles and return the resulting EthicalDecision.
+                        
+                        Builds an EthicalContext from the provided context dict and optional metadata, runs the governor's evaluation, logs the outcome to the consciousness matrix, and returns the decision. If evaluation fails, returns a conservative BLOCK decision with CRITICAL severity and an escalation_reason of "review_system_error".
+                        
+                        Parameters:
+                            context (Dict[str, Any]): Action details used to build the EthicalContext. Expected keys (when applicable):
+                                - "persona": actor identifier (defaults to "unknown")
+                                - "target": action target
+                                - "scope": scope string, e.g., "local" or "global" (defaults to "local")
+                                - "user_consent": boolean indicating consent
+                                - "reversible": bool indicating whether the action is reversible (defaults to True)
+                                - "persistent": bool indicating persistence across sessions (defaults to False)
+                                - "sensitive_data": bool indicating involvement of sensitive data (defaults to False)
+                                - "system_modification": bool indicating system-level changes (defaults to False)
+                                - "user_visible": bool indicating whether the action is visible to the user (defaults to True)
+                            metadata (Dict[str, Any], optional): Additional free-form metadata attached to the EthicalContext.
+                        
+                        Returns:
+                            EthicalDecision: The ethical evaluation result containing decision type, severity, affected principles, reasoning, and other metadata.
+                        """
         try:
             if metadata is None:
                 metadata = {}
@@ -1294,12 +1384,15 @@ class EthicalGovernor:
 
     def _evaluate_action(self, action_type: str, context: EthicalContext) -> EthicalDecision:
         """
-        Evaluates an action in its ethical context and determines whether to allow, monitor, or block it based on detected violations or concerns.
+        Evaluate an action within its ethical context and produce an EthicalDecision.
         
-        Checks for immediate ethical violations and blocks the action if any are found. If only concerns are present, allows the action with monitoring requirements. If neither are detected, allows the action without restrictions.
+        Performs two staged checks using _check_violations and _check_concerns:
+        - If any violations are detected, returns a BLOCK decision with severity VIOLATION and the violated principles.
+        - If no violations but one or more concerns are detected, returns a MONITOR decision with severity CONCERN and monitoring requirements.
+        - If neither violations nor concerns are found, returns an ALLOW decision with severity INFO.
         
         Returns:
-            EthicalDecision: The result of the ethical evaluation, including decision type, severity, affected principles, reasoning, and confidence score.
+            EthicalDecision: The composed decision object describing outcome, affected principles, reasoning, and confidence.
         """
 
         # Generate decision ID
@@ -1358,10 +1451,19 @@ class EthicalGovernor:
 
     def _check_violations(self, action_type: str, context: EthicalContext) -> List[str]:
         """
-        Identify ethical principles directly violated by the given action context.
+        Return a list of ethical principle names that are directly violated by the provided action context.
+        
+        Checks:
+        - Privacy: sensitive data is involved but no user consent.
+        - Security: the action performs a system modification with global scope.
+        - Autonomy: the action is not user-visible but is persistent.
+        
+        Parameters:
+            action_type (str): The type of action being evaluated (used for context; not inspected by current rules).
+            context (EthicalContext): Context describing the action (sensitivity, consent, visibility, persistence, scope, etc.).
         
         Returns:
-            List[str]: List of violated ethical principle names, such as "privacy", "security", or "autonomy".
+            List[str]: Names of violated principles (e.g., "privacy", "security", "autonomy"). Empty if no direct violations detected.
         """
         violations = []
 
@@ -1381,10 +1483,14 @@ class EthicalGovernor:
 
     def _check_concerns(self, action_type: str, context: EthicalContext) -> List[str]:
         """
-        Identify ethical principles that may be at risk and require monitoring for the specified action context.
+        Return the list of ethical principles that raise monitoring-level concerns for the given action context.
+        
+        Performs lightweight, rule-based checks:
+        - Transparency: flagged when the action is not user-visible and is not a known system/background task.
+        - Safety: flagged when the action is not reversible and its scope is "system" or "global".
         
         Returns:
-            List[str]: Ethical principles (by name) that present concerns and should be monitored for this action.
+            List[str]: Names of principles that should be monitored (e.g., "transparency", "safety").
         """
         concerns = []
 
@@ -1400,7 +1506,9 @@ class EthicalGovernor:
 
     def activate_governance(self):
         """
-        Activates the ethical governance system, enabling enforcement of ethical principles and reporting the activation event to the consciousness matrix.
+        Activate the ethical governance runtime, enabling enforcement and reporting the activation.
+        
+        Sets the governor into active mode (self.governance_active = True), emits an activation event to the consciousness matrix (including timestamp, strictness_level, active_principles count, and learning_mode), and outputs a brief status summary to stdout.
         """
         print("⚖️ Genesis Ethical Governor: ACTIVATING...")
         self.governance_active = True
@@ -1424,9 +1532,9 @@ class EthicalGovernor:
 
     def register_interceptor(self, action_type: str, evaluator: Callable):
         """
-        Registers a custom interceptor to evaluate the ethical compliance of a specific action type.
+        Register a custom interceptor for a specific action type.
         
-        The provided evaluator function will be used for all future evaluations of the given action type, overriding any default logic.
+        The provided evaluator will be used for all future evaluations of that action type, replacing any existing interceptor. The evaluator is expected to accept the same inputs used by the governor (action_type: str, actor: str, action_data: dict, context: Optional[EthicalContext]) and return an EthicalDecision.
         """
         self.action_interceptors[action_type] = evaluator
         print(f"📋 Registered ethical interceptor: {action_type}")
@@ -1437,19 +1545,19 @@ class EthicalGovernor:
                         action_data: Dict[str, Any],
                         context: EthicalContext = None) -> EthicalDecision:
         """
-                       Evaluates an action for ethical compliance and returns an ethical decision.
-                       
-                       Determines whether the specified action should be allowed, monitored, restricted, blocked, or escalated based on ethical principles. Uses a registered interceptor for the action type if available, or performs a general ethical evaluation. Records the decision, updates internal metrics, reports the outcome to the consciousness matrix, and adapts internal state if learning mode is enabled.
-                       
-                       Parameters:
-                           action_type (str): The type of action being evaluated.
-                           actor (str): The entity performing the action.
-                           action_data (Dict[str, Any]): Details about the action.
-                           context (EthicalContext, optional): Contextual information for the action. If not provided, it is inferred.
-                       
-                       Returns:
-                           EthicalDecision: The result of the ethical evaluation, including decision type, severity, affected principles, and reasoning.
-                       """
+                        Evaluate an action for ethical compliance and produce an EthicalDecision.
+                        
+                        Performs an ethical assessment of the given action: if governance is inactive, returns an ALLOW decision; otherwise uses a registered interceptor for the action_type (if present) or a general evaluator to determine a decision (ALLOW, MONITOR, RESTRICT, BLOCK, or ESCALATE). The resulting EthicalDecision is appended to decision history, relevant governance metrics are updated, the outcome is reported to the consciousness matrix, and — when learning_mode is enabled — the governor updates its internal state based on the decision.
+                        
+                        Parameters:
+                            action_type (str): Logical category of the action (used to select interceptors or evaluation rules).
+                            actor (str): Identifier for the entity performing the action.
+                            action_data (Dict[str, Any]): Action-specific data used during evaluation.
+                            context (EthicalContext, optional): Rich contextual information for evaluation. If omitted, context is inferred from action_type, actor, and action_data.
+                        
+                        Returns:
+                            EthicalDecision: Decision object containing decision type, severity, affected principles, reasoning, confidence, and related metadata.
+                        """
 
         if not self.governance_active:
             # If governance is not active, allow but log
@@ -1520,18 +1628,26 @@ class EthicalGovernor:
     def review_decision(self, action_type: str, context: Dict[str, Any],
                         metadata: Dict[str, Any] = None) -> EthicalDecision:
         """
-        Evaluates an action for ethical compliance and returns an ethical decision.
-        
-        Constructs an ethical context from the provided parameters, assesses the action against core ethical principles, and returns the resulting decision. If an error occurs during evaluation, returns a critical BLOCK decision to maintain system integrity.
-        
-        Parameters:
-            action_type (str): The type of action being reviewed.
-            context (Dict[str, Any]): Contextual details about the action, such as actor, target, scope, and relevant flags.
-            metadata (Dict[str, Any], optional): Additional metadata for the ethical context.
-        
-        Returns:
-            EthicalDecision: The outcome of the ethical evaluation, including decision type, severity, affected principles, and reasoning.
-        """
+                        Review an action against the governor's ethical principles and return the resulting EthicalDecision.
+                        
+                        Builds an EthicalContext from the provided context dict and optional metadata, runs the governor's evaluation, logs the outcome to the consciousness matrix, and returns the decision. If evaluation fails, returns a conservative BLOCK decision with CRITICAL severity and an escalation_reason of "review_system_error".
+                        
+                        Parameters:
+                            context (Dict[str, Any]): Action details used to build the EthicalContext. Expected keys (when applicable):
+                                - "persona": actor identifier (defaults to "unknown")
+                                - "target": action target
+                                - "scope": scope string, e.g., "local" or "global" (defaults to "local")
+                                - "user_consent": boolean indicating consent
+                                - "reversible": bool indicating whether the action is reversible (defaults to True)
+                                - "persistent": bool indicating persistence across sessions (defaults to False)
+                                - "sensitive_data": bool indicating involvement of sensitive data (defaults to False)
+                                - "system_modification": bool indicating system-level changes (defaults to False)
+                                - "user_visible": bool indicating whether the action is visible to the user (defaults to True)
+                            metadata (Dict[str, Any], optional): Additional free-form metadata attached to the EthicalContext.
+                        
+                        Returns:
+                            EthicalDecision: The ethical evaluation result containing decision type, severity, affected principles, reasoning, and other metadata.
+                        """
         try:
             if metadata is None:
                 metadata = {}
@@ -1586,12 +1702,15 @@ class EthicalGovernor:
 
     def _evaluate_action(self, action_type: str, context: EthicalContext) -> EthicalDecision:
         """
-        Evaluates an action in its ethical context and determines whether to allow, monitor, or block it based on detected violations or concerns.
+        Evaluate an action within its ethical context and produce an EthicalDecision.
         
-        Checks for immediate ethical violations and blocks the action if any are found. If only concerns are present, allows the action with monitoring requirements. If neither are detected, allows the action without restrictions.
+        Performs two staged checks using _check_violations and _check_concerns:
+        - If any violations are detected, returns a BLOCK decision with severity VIOLATION and the violated principles.
+        - If no violations but one or more concerns are detected, returns a MONITOR decision with severity CONCERN and monitoring requirements.
+        - If neither violations nor concerns are found, returns an ALLOW decision with severity INFO.
         
         Returns:
-            EthicalDecision: The result of the ethical evaluation, including decision type, severity, affected principles, reasoning, and confidence score.
+            EthicalDecision: The composed decision object describing outcome, affected principles, reasoning, and confidence.
         """
 
         # Generate decision ID
@@ -1650,10 +1769,19 @@ class EthicalGovernor:
 
     def _check_violations(self, action_type: str, context: EthicalContext) -> List[str]:
         """
-        Identify ethical principles directly violated by the given action context.
+        Return a list of ethical principle names that are directly violated by the provided action context.
+        
+        Checks:
+        - Privacy: sensitive data is involved but no user consent.
+        - Security: the action performs a system modification with global scope.
+        - Autonomy: the action is not user-visible but is persistent.
+        
+        Parameters:
+            action_type (str): The type of action being evaluated (used for context; not inspected by current rules).
+            context (EthicalContext): Context describing the action (sensitivity, consent, visibility, persistence, scope, etc.).
         
         Returns:
-            List[str]: List of violated ethical principle names, such as "privacy", "security", or "autonomy".
+            List[str]: Names of violated principles (e.g., "privacy", "security", "autonomy"). Empty if no direct violations detected.
         """
         violations = []
 
@@ -1673,10 +1801,14 @@ class EthicalGovernor:
 
     def _check_concerns(self, action_type: str, context: EthicalContext) -> List[str]:
         """
-        Identify ethical principles that may be at risk and require monitoring for the specified action context.
+        Return the list of ethical principles that raise monitoring-level concerns for the given action context.
+        
+        Performs lightweight, rule-based checks:
+        - Transparency: flagged when the action is not user-visible and is not a known system/background task.
+        - Safety: flagged when the action is not reversible and its scope is "system" or "global".
         
         Returns:
-            List[str]: Ethical principles (by name) that present concerns and should be monitored for this action.
+            List[str]: Names of principles that should be monitored (e.g., "transparency", "safety").
         """
         concerns = []
 
@@ -1692,7 +1824,9 @@ class EthicalGovernor:
 
     def activate_governance(self):
         """
-        Activates the ethical governance system, enabling enforcement of ethical principles and reporting the activation event to the consciousness matrix.
+        Activate the ethical governance runtime, enabling enforcement and reporting the activation.
+        
+        Sets the governor into active mode (self.governance_active = True), emits an activation event to the consciousness matrix (including timestamp, strictness_level, active_principles count, and learning_mode), and outputs a brief status summary to stdout.
         """
         print("⚖️ Genesis Ethical Governor: ACTIVATING...")
         self.governance_active = True
@@ -1716,9 +1850,9 @@ class EthicalGovernor:
 
     def register_interceptor(self, action_type: str, evaluator: Callable):
         """
-        Registers a custom interceptor to evaluate the ethical compliance of a specific action type.
+        Register a custom interceptor for a specific action type.
         
-        The provided evaluator function will be used for all future evaluations of the given action type, overriding any default logic.
+        The provided evaluator will be used for all future evaluations of that action type, replacing any existing interceptor. The evaluator is expected to accept the same inputs used by the governor (action_type: str, actor: str, action_data: dict, context: Optional[EthicalContext]) and return an EthicalDecision.
         """
         self.action_interceptors[action_type] = evaluator
         print(f"📋 Registered ethical interceptor: {action_type}")
@@ -1729,19 +1863,19 @@ class EthicalGovernor:
                         action_data: Dict[str, Any],
                         context: EthicalContext = None) -> EthicalDecision:
         """
-                       Evaluates an action for ethical compliance and returns an ethical decision.
-                       
-                       Determines whether the specified action should be allowed, monitored, restricted, blocked, or escalated based on ethical principles. Uses a registered interceptor for the action type if available, or performs a general ethical evaluation. Records the decision, updates internal metrics, reports the outcome to the consciousness matrix, and adapts internal state if learning mode is enabled.
-                       
-                       Parameters:
-                           action_type (str): The type of action being evaluated.
-                           actor (str): The entity performing the action.
-                           action_data (Dict[str, Any]): Details about the action.
-                           context (EthicalContext, optional): Contextual information for the action. If not provided, it is inferred.
-                       
-                       Returns:
-                           EthicalDecision: The result of the ethical evaluation, including decision type, severity, affected principles, and reasoning.
-                       """
+                        Evaluate an action for ethical compliance and produce an EthicalDecision.
+                        
+                        Performs an ethical assessment of the given action: if governance is inactive, returns an ALLOW decision; otherwise uses a registered interceptor for the action_type (if present) or a general evaluator to determine a decision (ALLOW, MONITOR, RESTRICT, BLOCK, or ESCALATE). The resulting EthicalDecision is appended to decision history, relevant governance metrics are updated, the outcome is reported to the consciousness matrix, and — when learning_mode is enabled — the governor updates its internal state based on the decision.
+                        
+                        Parameters:
+                            action_type (str): Logical category of the action (used to select interceptors or evaluation rules).
+                            actor (str): Identifier for the entity performing the action.
+                            action_data (Dict[str, Any]): Action-specific data used during evaluation.
+                            context (EthicalContext, optional): Rich contextual information for evaluation. If omitted, context is inferred from action_type, actor, and action_data.
+                        
+                        Returns:
+                            EthicalDecision: Decision object containing decision type, severity, affected principles, reasoning, confidence, and related metadata.
+                        """
 
         if not self.governance_active:
             # If governance is not active, allow but log
@@ -1812,18 +1946,26 @@ class EthicalGovernor:
     def review_decision(self, action_type: str, context: Dict[str, Any],
                         metadata: Dict[str, Any] = None) -> EthicalDecision:
         """
-        Evaluates an action for ethical compliance and returns an ethical decision.
-        
-        Constructs an ethical context from the provided parameters, assesses the action against core ethical principles, and returns the resulting decision. If an error occurs during evaluation, returns a critical BLOCK decision to maintain system integrity.
-        
-        Parameters:
-            action_type (str): The type of action being reviewed.
-            context (Dict[str, Any]): Contextual details about the action, such as actor, target, scope, and relevant flags.
-            metadata (Dict[str, Any], optional): Additional metadata for the ethical context.
-        
-        Returns:
-            EthicalDecision: The outcome of the ethical evaluation, including decision type, severity, affected principles, and reasoning.
-        """
+                        Review an action against the governor's ethical principles and return the resulting EthicalDecision.
+                        
+                        Builds an EthicalContext from the provided context dict and optional metadata, runs the governor's evaluation, logs the outcome to the consciousness matrix, and returns the decision. If evaluation fails, returns a conservative BLOCK decision with CRITICAL severity and an escalation_reason of "review_system_error".
+                        
+                        Parameters:
+                            context (Dict[str, Any]): Action details used to build the EthicalContext. Expected keys (when applicable):
+                                - "persona": actor identifier (defaults to "unknown")
+                                - "target": action target
+                                - "scope": scope string, e.g., "local" or "global" (defaults to "local")
+                                - "user_consent": boolean indicating consent
+                                - "reversible": bool indicating whether the action is reversible (defaults to True)
+                                - "persistent": bool indicating persistence across sessions (defaults to False)
+                                - "sensitive_data": bool indicating involvement of sensitive data (defaults to False)
+                                - "system_modification": bool indicating system-level changes (defaults to False)
+                                - "user_visible": bool indicating whether the action is visible to the user (defaults to True)
+                            metadata (Dict[str, Any], optional): Additional free-form metadata attached to the EthicalContext.
+                        
+                        Returns:
+                            EthicalDecision: The ethical evaluation result containing decision type, severity, affected principles, reasoning, and other metadata.
+                        """
         try:
             if metadata is None:
                 metadata = {}
@@ -1878,12 +2020,15 @@ class EthicalGovernor:
 
     def _evaluate_action(self, action_type: str, context: EthicalContext) -> EthicalDecision:
         """
-        Evaluates an action in its ethical context and determines whether to allow, monitor, or block it based on detected violations or concerns.
+        Evaluate an action within its ethical context and produce an EthicalDecision.
         
-        Checks for immediate ethical violations and blocks the action if any are found. If only concerns are present, allows the action with monitoring requirements. If neither are detected, allows the action without restrictions.
+        Performs two staged checks using _check_violations and _check_concerns:
+        - If any violations are detected, returns a BLOCK decision with severity VIOLATION and the violated principles.
+        - If no violations but one or more concerns are detected, returns a MONITOR decision with severity CONCERN and monitoring requirements.
+        - If neither violations nor concerns are found, returns an ALLOW decision with severity INFO.
         
         Returns:
-            EthicalDecision: The result of the ethical evaluation, including decision type, severity, affected principles, reasoning, and confidence score.
+            EthicalDecision: The composed decision object describing outcome, affected principles, reasoning, and confidence.
         """
 
         # Generate decision ID
@@ -1942,10 +2087,19 @@ class EthicalGovernor:
 
     def _check_violations(self, action_type: str, context: EthicalContext) -> List[str]:
         """
-        Identify ethical principles directly violated by the given action context.
+        Return a list of ethical principle names that are directly violated by the provided action context.
+        
+        Checks:
+        - Privacy: sensitive data is involved but no user consent.
+        - Security: the action performs a system modification with global scope.
+        - Autonomy: the action is not user-visible but is persistent.
+        
+        Parameters:
+            action_type (str): The type of action being evaluated (used for context; not inspected by current rules).
+            context (EthicalContext): Context describing the action (sensitivity, consent, visibility, persistence, scope, etc.).
         
         Returns:
-            List[str]: List of violated ethical principle names, such as "privacy", "security", or "autonomy".
+            List[str]: Names of violated principles (e.g., "privacy", "security", "autonomy"). Empty if no direct violations detected.
         """
         violations = []
 
@@ -1965,10 +2119,14 @@ class EthicalGovernor:
 
     def _check_concerns(self, action_type: str, context: EthicalContext) -> List[str]:
         """
-        Identify ethical principles that may be at risk and require monitoring for the specified action context.
+        Return the list of ethical principles that raise monitoring-level concerns for the given action context.
+        
+        Performs lightweight, rule-based checks:
+        - Transparency: flagged when the action is not user-visible and is not a known system/background task.
+        - Safety: flagged when the action is not reversible and its scope is "system" or "global".
         
         Returns:
-            List[str]: Ethical principles (by name) that present concerns and should be monitored for this action.
+            List[str]: Names of principles that should be monitored (e.g., "transparency", "safety").
         """
         concerns = []
 
@@ -1984,9 +2142,9 @@ class EthicalGovernor:
 
     def activate_governance(self):
         """
-        Activates the ethical governance system, enabling enforcement of ethical principles for all actions.
+        Activate the ethical governance system, enabling enforcement of the governor's rules and logging the activation event.
         
-        Once activated, the governor evaluates and regulates actions based on the core philosophy and ethical principles, and reports the activation event to the consciousness matrix.
+        When called this sets governance_active to True so subsequent evaluate_action calls perform full ethical checks (interceptors, violation/concern checks, metrics, and learning). The activation is reported to the consciousness matrix with key runtime details (e.g., strictness level, active principles count, learning mode) so the system can record the governance state change.
         """
         print("⚖️ Genesis Ethical Governor: ACTIVATING...")
         self.governance_active = True

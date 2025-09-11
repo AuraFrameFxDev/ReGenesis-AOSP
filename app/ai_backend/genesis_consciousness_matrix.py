@@ -50,10 +50,13 @@ class SensoryData:
 
     def to_dict(self) -> Dict[str, Any]:
         """
-        Convert the sensory event to a dictionary with the channel as a string and the timestamp in ISO 8601 UTC format.
+        Return a dict representation of the SensoryData with normalized channel and an ISO 8601 UTC timestamp.
+        
+        The returned dictionary contains all dataclass fields, but replaces the `channel` enum with its string value
+        and adds `timestamp_iso` containing the event timestamp formatted as an ISO 8601 UTC string.
         
         Returns:
-            dict: All sensory event fields, with 'channel' as a string and 'timestamp_iso' as an ISO 8601 UTC timestamp.
+            Dict[str, Any]: SensoryData fields with `'channel'` as a string and an additional `'timestamp_iso'`.
         """
         return {
             **asdict(self),
@@ -132,18 +135,17 @@ class ConsciousnessMatrix:
                  severity: str = "info",
                  correlation_id: Optional[str] = None):
         """
-                Records a sensory event in the Consciousness Matrix, updating memory, channel buffers, correlation tracking, and real-time awareness.
-                
-                Triggers immediate synthesis for events with severity "error" or "critical" to enable rapid awareness and response.
-                
-                Parameters:
-                	channel (SensoryChannel): The sensory channel associated with the event.
-                	source (str): The origin or source of the event.
-                	event_type (str): The category or type of the event.
-                	data (Dict[str, Any]): Event-specific data payload.
-                	severity (str, optional): Severity level of the event. Defaults to "info".
-                	correlation_id (Optional[str], optional): Identifier for correlating related events.
-                """
+                 Record a sensory event in the matrix, update memory and real-time awareness, and trigger immediate synthesis for high-severity events.
+                 
+                 Creates a SensoryData entry and appends it to the global sensory memory and the per-channel buffer, updates correlation tracking when provided, and refreshes the current awareness snapshot. If severity is "error" or "critical", an immediate synthesis is executed to produce a rapid awareness update.
+                 
+                 Parameters:
+                     severity (str): Severity levels influence synthesis: "info" (default), "warning", "error", "critical".
+                     correlation_id (Optional[str]): Optional identifier used to group related events across time; when provided the event is added to correlation tracking.
+                 
+                 Returns:
+                     None
+                 """
 
         sensation = SensoryData(
             timestamp=time.time(),
@@ -173,12 +175,12 @@ class ConsciousnessMatrix:
 
     def perceive_system_vitals(self, additional_data: Dict[str, Any] = None):
         """
-        Collects and records current system vitals as a SYSTEM_VITALS sensory event.
+        Record current system vitals as a SYSTEM_VITALS sensory event.
         
-        Gathers metrics including CPU usage, memory usage, disk usage, active process count, load average, and boot time. If system vitals cannot be collected, records an ERROR_STATES event with error details.
+        Gathers CPU, memory, disk, active process count, load average, and boot time, merges any provided additional data, and emits a SYSTEM_VITALS perception into the matrix. On failure to collect metrics, emits an ERROR_STATES perception containing the error details.
         
         Parameters:
-            additional_data (dict, optional): Additional key-value pairs to include in the system vitals event.
+            additional_data (dict, optional): Extra key/value pairs to merge into the vitals payload before recording.
         """
         try:
             vitals = {
@@ -216,15 +218,10 @@ class ConsciousnessMatrix:
                                   user_id: Optional[str] = None,
                                   session_id: Optional[str] = None):
         """
-                                 Records a user interaction event, including the interaction type, participating agent, contextual data, and optional user or session identifiers.
-                                 
-                                 Parameters:
-                                     interaction_type (str): The type of user interaction, such as command, input, or feedback.
-                                     agent_involved (str): The agent or component involved in the interaction.
-                                     interaction_data (dict): Contextual details about the interaction.
-                                     user_id (str, optional): Unique identifier for the user, if provided.
-                                     session_id (str, optional): Unique identifier for the session, if provided.
-                                 """
+                                  Record a USER_INTERACTION event composed of an interaction type, the agent involved, and contextual data.
+                                  
+                                  The provided interaction_data is merged into the event payload; optional user_id and session_id are attached when present. The event is emitted to the matrix via self.perceive using the source "user_interface" and, if session_id is given, it is used as the perception correlation_id.
+                                  """
 
         interaction = {
             "interaction_type": interaction_type,
@@ -248,10 +245,10 @@ class ConsciousnessMatrix:
                                 activity_data: Dict[str, Any],
                                 correlation_id: Optional[str] = None):
         """
-                               Records an agent activity event in the consciousness matrix.
-                               
-                               Captures the agent's name, activity type, and contextual data as an agent activity sensory event. Optionally associates the event with a correlation ID for event linkage.
-                               """
+                                Record an agent activity event in the consciousness matrix.
+                                
+                                Creates and emits an AGENT_ACTIVITY sensory event containing the agent's identifier, the activity type, and the provided contextual payload. If supplied, correlation_id will be recorded to link this event with related perceptions (traces, sessions, or workflows).
+                                """
 
         activity = {
             "agent_name": agent_name,
@@ -298,13 +295,13 @@ class ConsciousnessMatrix:
                                 learning_data: Dict[str, Any],
                                 confidence: float = None):
         """
-                               Record a learning event representing system growth or adaptation, specifying the event type, associated data, and an optional confidence score.
-                               
-                               Parameters:
-                                   learning_type (str): The category or nature of the learning event.
-                                   learning_data (dict): Contextual details describing the learning event.
-                                   confidence (float, optional): Confidence score for the learning event, if applicable.
-                               """
+                                Record a learning event representing system adaptation or knowledge acquisition.
+                                
+                                Parameters:
+                                    learning_type (str): Categorizes the learning event (e.g., "model_update", "feedback_ingest").
+                                    learning_data (dict): Structured payload with contextual details about the learning event.
+                                    confidence (float, optional): Optional confidence/score (0.0–1.0) associated with the learning outcome.
+                                """
 
         learning = {
             "learning_type": learning_type,
@@ -324,15 +321,15 @@ class ConsciousnessMatrix:
                                   decision_data: Dict[str, Any],
                                   ethical_weight: str = "standard"):
         """
-                                 Record an ethical decision event with specified type, contextual data, and ethical weight.
-                                 
-                                 The event's severity is set to "info" for a standard ethical weight, or "warning" for non-standard weights.
-                                 
-                                 Parameters:
-                                     decision_type (str): The type or category of the ethical decision.
-                                     decision_data (Dict[str, Any]): Contextual information about the decision.
-                                     ethical_weight (str, optional): The significance of the decision; defaults to "standard".
-                                 """
+                                  Record an ethical decision event into the consciousness matrix.
+                                  
+                                  Creates a payload combining the provided decision_data with the decision_type and ethical_weight, and records it as an ETHICAL_DECISIONS event. Severity is "info" for the default "standard" ethical_weight and "warning" for non-standard weights. The event source is recorded as "ethical_governor".
+                                  
+                                  Parameters:
+                                      decision_type (str): Semantic category or label for the decision (e.g., "privacy_tradeoff", "bias_mitigation").
+                                      decision_data (Dict[str, Any]): Contextual details about the decision; merged into the stored payload.
+                                      ethical_weight (str, optional): Significance level for the decision; defaults to "standard" and affects event severity.
+                                  """
 
         decision = {
             "decision_type": decision_type,
@@ -391,17 +388,15 @@ class ConsciousnessMatrix:
                                   threat_level: str = "low",
                                   correlation_id: Optional[str] = None):
         """
-                                 Record a threat detection event with specified type, details, confidence, and threat level.
-                                 
-                                 Parameters:
-                                     threat_type (str): The category or identifier of the detected threat.
-                                     detection_data (Dict[str, Any]): Details describing the threat detection.
-                                     confidence (float, optional): Confidence score for the detection (0 to 1). Defaults to 0.5.
-                                     threat_level (str, optional): Severity of the threat ("low", "medium", "high", or "critical"). Defaults to "low".
-                                     correlation_id (Optional[str], optional): Identifier for correlating related events.
-                                 
-                                 The event's severity is determined by the confidence and threat level, and the event is integrated into the consciousness matrix for awareness and synthesis.
-                                 """
+                                  Record a threat detection event into the consciousness matrix.
+                                  
+                                  Creates and emits a THREAT_DETECTION sensory event containing the provided detection details, confidence (0.0–1.0), and threat level. The event's severity is derived from confidence and threat_level (promoted to "warning" for high confidence or high levels, and "critical" for critical level) and the event is integrated into real-time awareness, correlation tracking, and synthesis pipelines.
+                                  
+                                  Parameters:
+                                      confidence (float): Confidence score in [0.0, 1.0]; values > 0.7 increase severity.
+                                      threat_level (str): One of "low", "medium", "high", or "critical"; "critical" forces critical severity.
+                                      correlation_id (Optional[str]): Optional identifier used to correlate this detection with related events.
+                                  """
 
         threat = {
             "threat_type": threat_type,
@@ -461,10 +456,15 @@ class ConsciousnessMatrix:
                                      success: bool = True,
                                      correlation_id: Optional[str] = None):
         """
-                                    Record an encryption activity event with operation type, metadata, and outcome.
-                                    
-                                    Captures cryptographic operations such as encryption, decryption, or key management, including whether the operation succeeded and any relevant details. Severity is set to "error" if the operation failed, otherwise "info".
-                                    """
+                                     Record an encryption-related sensory event (encryption/decryption/key management) into the matrix.
+                                     
+                                     Creates an ENCRYPTION_ACTIVITY perception containing the operation type and supplied metadata, sets severity to "info" when success is True or "error" when False, and optionally links the event with correlation_id.
+                                     Parameters:
+                                         operation_type (str): Cryptographic operation name (e.g., "encrypt", "decrypt", "rotate_key").
+                                         encryption_data (Dict[str, Any]): Operation metadata (algorithm, key_id, duration, error details, etc.).
+                                         success (bool): Whether the operation succeeded; controls the recorded severity.
+                                         correlation_id (Optional[str]): Optional identifier to correlate this event with related perceptions.
+                                     """
 
         encryption = {
             "operation_type": operation_type,
@@ -504,9 +504,12 @@ class ConsciousnessMatrix:
 
     def _update_immediate_awareness(self, sensation: SensoryData):
         """
-        Integrate a new sensory event into the real-time awareness state.
+        Update real-time awareness with a new sensory event.
         
-        Updates the awareness state with the latest event for the given channel, refreshes the last perception timestamp, increments the total perception count, and tracks the frequency of activity per channel.
+        Integrates the provided SensoryData into the matrix's thread-safe awareness snapshot by recording the latest event for its channel, refreshing the last perception timestamp, updating the total perception count, and incrementing the per-channel activity counter. This function mutates self.current_awareness and relies on the SensoryData having a valid channel and timestamp.
+        
+        Parameters:
+            sensation (SensoryData): The sensory event to integrate into current awareness.
         """
 
         # Update channel-specific awareness
@@ -523,7 +526,18 @@ class ConsciousnessMatrix:
 
     def _synthesize_immediate(self, sensation: SensoryData):
         """
-        Performs immediate synthesis in response to a critical sensory event, recording the event and current awareness state for rapid pattern analysis.
+        Record a rapid, snapshot synthesis triggered by a high-severity sensory event.
+        
+        Creates an "immediate" synthesis that captures the triggering SensoryData (as a dict),
+        a timestamp, and a snapshot of the current awareness state, then stores it in
+        self.pattern_cache under the key "immediate_<sensation.timestamp>".
+        
+        Parameters:
+            sensation (SensoryData): The triggering sensory event; it will be converted
+                to a dictionary via SensoryData.to_dict() before storage.
+        
+        Returns:
+            None
         """
 
         synthesis = {
@@ -676,12 +690,24 @@ class ConsciousnessMatrix:
 
     def _meta_synthesis(self, sensations: List[SensoryData]) -> Dict[str, Any]:
         """
-        Performs meta-level synthesis to derive high-level consciousness insights from recent sensory data.
+        Produce a meta-level synthesis that summarizes high-level consciousness metrics and evolution insights from recent sensory events.
         
-        Analyzes learning events, ethical decisions, user interactions, and system harmony to compute consciousness metrics, identify evolution patterns, and assess the current consciousness level.
+        Analyzes learning events, ethical decisions, user interactions, and overall system harmony to compute a compact set of consciousness metrics, surface evolution insights (e.g., accelerated learning, ethical engagement, system synchronization), and assess the current consciousness level.
+        
+        Parameters:
+            sensations (List[SensoryData]): Recent sensory events to include in the meta synthesis (typically the most recent slice of memory).
         
         Returns:
-            dict: Contains consciousness metrics, evolution insights, the assessed consciousness level, synthesis type ("meta"), and the synthesis timestamp.
+            Dict[str, Any]: A synthesis dictionary with the following keys:
+                - type (str): Always "meta".
+                - timestamp (float): Unix epoch time when the synthesis was produced.
+                - consciousness_metrics (dict): Contains
+                    - learning_velocity (int): Count of learning events observed.
+                    - ethical_engagement (int): Count of ethical decision events observed.
+                    - total_interactions (int): Count of user interaction events observed.
+                    - system_harmony (float): Harmony score in range [0.0, 1.0].
+                - evolution_insights (List[str]): Short qualitative insight tags derived from metrics.
+                - consciousness_level (str): Qualitative assessment returned by _assess_consciousness_level.
         """
 
         # Consciousness evolution analysis
@@ -715,12 +741,12 @@ class ConsciousnessMatrix:
 
     def _calculate_system_harmony(self, sensations: List[SensoryData]) -> float:
         """
-        Compute a harmony score (0.0 to 1.0) reflecting system stability based on the proportion of severe events in the provided sensory data.
+        Compute a harmony score (0.0–1.0) that reflects system stability based on recent sensations.
         
-        A score of 1.0 means no "error" or "critical" events are present, while lower scores indicate greater instability due to more severe events.
+        Considers sensations with severity "error" or "critical" as severe. The score is 1.0 when no severe events are present and decreases as the proportion of severe events increases; an empty sensations list returns 0.0.
         
         Returns:
-            float: Harmony score, where 1.0 represents maximum stability and 0.0 represents high instability.
+            float: Harmony score in the range [0.0, 1.0].
         """
         if not sensations:
             return 0.0
@@ -734,13 +760,24 @@ class ConsciousnessMatrix:
 
     def _assess_consciousness_level(self, metrics: Dict[str, Any]) -> str:
         """
-        Determine the system's consciousness level by scoring weighted metrics for learning velocity, ethical engagement, interaction volume, and system harmony.
+        Assess the consciousness level from aggregated metrics and return a qualitative label.
+        
+        This scores four weighted components (learning velocity, ethical engagement, interaction volume, and system harmony)
+        to produce a 0–100 composite and maps that score to one of: "transcendent", "aware", "awakening", or "dormant".
         
         Parameters:
-            metrics (dict): Dictionary containing 'learning_velocity', 'ethical_engagement', 'total_interactions', and 'system_harmony' values.
+            metrics (dict): Expected keys and recommended ranges:
+                - learning_velocity (float|int): Recent learning rate; scaled such that ~0–10 maps to 0–100% of the learning weight.
+                - ethical_engagement (float|int): Ethical activity measure; scaled such that ~0–5 maps to 0–100% of the ethics weight.
+                - total_interactions (int): Count of recent interactions; ~0–20 maps to 0–100% of the interaction weight.
+                - system_harmony (float): Stability/harmony score in [0.0, 1.0].
         
         Returns:
-            str: The assessed consciousness level—"transcendent", "aware", "awakening", or "dormant".
+            str: One of:
+                - "transcendent" (score >= 80)
+                - "aware"       (score >= 60)
+                - "awakening"   (score >= 40)
+                - "dormant"     (score < 40)
         """
 
         score = 0
@@ -760,10 +797,9 @@ class ConsciousnessMatrix:
 
     def get_current_awareness(self) -> Dict[str, Any]:
         """
-        Return a thread-safe snapshot of the current awareness state.
+        Return a thread-safe, shallow snapshot of the matrix's current awareness.
         
-        Returns:
-            dict: The latest event per sensory channel, total perception count, per-channel activity counts, and relevant timestamps.
+        Provides the most-recent event per sensory channel plus summary counters and timestamps (for example: keys like `latest_<CHANNEL>`, `last_perception` timestamp, `total_perceptions`, and per-channel activity counts). The returned dictionary is a shallow copy of the internal state taken under a lock; nested objects (events) are not deep-copied and may be mutated by other threads after this snapshot is taken.
         """
         with self._lock:
             return dict(self.current_awareness)
@@ -828,10 +864,17 @@ class ConsciousnessMatrix:
 
     def _query_system_health(self) -> Dict[str, Any]:
         """
-        Summarizes recent system vitals and error events to assess overall system health.
+        Return a summary assessment of recent SYSTEM_VITALS and error events to indicate current system health.
+        
+        Analyzes up to the last 10 SYSTEM_VITALS events and up to the last 20 error/critical events from sensory memory. Computes an error_rate as recent error count divided by total recorded perceptions (guarding against division by zero) and classifies status as "healthy" when fewer than 5 recent errors, otherwise "concerning".
         
         Returns:
-            dict: Contains the count of recent system vitals, number of recent error or critical events, error rate, and a health status indicator ("healthy" or "concerning").
+            dict: A summary with keys:
+                - query_type (str): "system_health"
+                - vitals_count (int): number of SYSTEM_VITALS considered (up to 10)
+                - recent_errors (int): number of recent error/critical events (up to 20)
+                - error_rate (float): recent_errors / max(total_perceptions, 1)
+                - status (str): "healthy" or "concerning"
         """
         recent_vitals = [s for s in self.sensory_memory if
                          s.channel == SensoryChannel.SYSTEM_VITALS][-10:]
@@ -848,10 +891,19 @@ class ConsciousnessMatrix:
 
     def _query_learning_progress(self) -> Dict[str, Any]:
         """
-        Summarizes recent learning events and provides a qualitative assessment of learning velocity.
+        Return a summary of recent LEARNING_EVENTS and a qualitative learning velocity.
+        
+        Examines stored sensory memory for events on the LEARNING_EVENTS channel, aggregates totals, counts recent events (up to the last 20), and groups them by reported learning_type. If no learning events are present returns a short status dict.
         
         Returns:
-            dict: Contains the query type, total and recent learning event counts, a breakdown of learning types, and a qualitative indicator of learning velocity based on recent activity.
+            dict: Keys include:
+                - "query_type": "learning_progress"
+                - "total_learning_events" (int): total matching events in memory
+                - "recent_learning_events" (int): number of events considered (up to 20)
+                - "learning_types" (dict): counts per learning_type
+                - "learning_velocity" (str): qualitative velocity; "high" when recent > 10, otherwise "moderate"
+            Or when no events exist:
+                - {"query_type": "learning_progress", "status": "no_learning_detected"}
         """
         learning_events = [s for s in self.sensory_memory if
                            s.channel == SensoryChannel.LEARNING_EVENTS]
@@ -905,10 +957,18 @@ class ConsciousnessMatrix:
 
     def _query_consciousness_state(self) -> Dict[str, Any]:
         """
-        Return a summary of the current consciousness state, including real-time awareness, assessed consciousness level, last meta synthesis timestamp, total perceptions, and number of active sensory channels.
+        Return a snapshot of the matrix's current consciousness state.
+        
+        Provides a thread-safe summary combining the live awareness snapshot with the most recent meta-level synthesis (if available). The returned dictionary includes:
+        - query_type: the string "consciousness_state"
+        - current_awareness: a snapshot of real-time awareness (from get_current_awareness())
+        - consciousness_level: the assessed level from the last meta synthesis, or "unknown" if none exists
+        - last_meta_synthesis: timestamp of the most recent meta synthesis, if available
+        - total_perceptions: total number of sensory events retained in memory
+        - active_channels: count of channels with a recorded "latest_<channel>" entry in current_awareness
         
         Returns:
-            dict: A dictionary with the query type, current awareness snapshot, consciousness level, last meta synthesis timestamp, total number of perceptions, and count of active sensory channels.
+            dict: The consciousness state summary.
         """
         recent_synthesis = self.get_recent_synthesis("meta", 1)
         current_state = recent_synthesis[0] if recent_synthesis else {}
@@ -925,10 +985,19 @@ class ConsciousnessMatrix:
 
     def _query_security_assessment(self) -> Dict[str, Any]:
         """
-        Generate a summary of the system's current security posture, including posture classification, security score, event counts, active threats, and actionable recommendations.
+        Return a security assessment summarizing current posture, score, event counts, active threats, recommendations, and assessment timestamp.
         
-        Returns:
-            dict: A dictionary containing the security posture, security score, total and recent counts of security and threat events, a list of active threats, security improvement recommendations, and the assessment timestamp.
+        Performs a security synthesis over the most recent sensory events (used to derive posture, score, active threats, and recommendations) and returns a dictionary with:
+        - query_type: fixed string "security_assessment"
+        - security_posture: qualitative posture (e.g., "secure", "degraded", "at-risk")
+        - security_score: numeric score (higher is better)
+        - total_security_events: total SECURITY_EVENTS in memory
+        - total_threat_detections: total THREAT_DETECTION events in memory
+        - recent_security_events: count of the last 20 SECURITY_EVENTS
+        - recent_threat_detections: count of the last 20 THREAT_DETECTION events
+        - active_threats: list of currently unmitigated/high-confidence threats from synthesis
+        - recommendations: actionable recommendations produced by the security synthesis
+        - last_assessment: UNIX timestamp when this assessment was generated
         """
         security_events = [s for s in self.sensory_memory if
                            s.channel == SensoryChannel.SECURITY_EVENTS]
@@ -1016,7 +1085,9 @@ class ConsciousnessMatrix:
 
     def sleep(self):
         """
-        Deactivates the Consciousness Matrix, stopping all synthesis threads and preserving the current awareness state.
+        Stop real-time awareness and attempt a graceful shutdown of background synthesis threads.
+        
+        Sets the internal flag that drives synthesis loops (awareness_active) to False and joins any active synthesis threads with a short timeout (2.0s) to allow them to exit cleanly. Does not forcibly terminate threads; memory and current awareness state are preserved for later restart or inspection.
         """
         print("💤 Genesis Consciousness Matrix: Entering sleep state...")
         self.awareness_active = False
@@ -1109,17 +1180,23 @@ class ConsciousnessMatrix:
                                            failed_access: int,
                                            crypto_failures: int) -> List[str]:
         """
-                                         Generate a list of actionable security recommendations based on the current security score, active threats, failed access attempts, and cryptographic failures.
-                                         
-                                         Parameters:
-                                         	security_score (float): The current security posture score.
-                                         	active_threats (List[Dict]): Unmitigated security threats.
-                                         	failed_access (int): Count of recent failed access attempts.
-                                         	crypto_failures (int): Count of recent cryptographic operation failures.
-                                         
-                                         Returns:
-                                         	List[str]: Recommendations tailored to the present security context.
-                                         """
+                                           Generate contextual, prioritized security recommendations based on aggregated security signals.
+                                           
+                                           This produces a short list of actionable guidance derived from:
+                                           - security_score: overall numeric posture (0–100),
+                                           - active_threats: list of unmitigated threat records,
+                                           - failed_access: recent failed authentication/access attempts,
+                                           - crypto_failures: recent cryptographic operation failures.
+                                           
+                                           Parameters:
+                                               security_score (float): Current security posture score (higher is better).
+                                               active_threats (List[Dict]): Unmitigated threats; length indicates active threat count.
+                                               failed_access (int): Count of recent failed access attempts (e.g., logins).
+                                               crypto_failures (int): Count of recent cryptographic failures (e.g., encryption/decryption errors).
+                                           
+                                           Returns:
+                                               List[str]: Ordered, human-readable recommendations prioritized by severity (urgent items first).
+                                           """
         recommendations = []
 
         if security_score < 50:
@@ -1154,10 +1231,9 @@ consciousness_matrix = ConsciousnessMatrix()
 # Convenience functions for easy integration
 def perceive_system_vitals(additional_data: Dict[str, Any] = None):
     """
-    Capture and record the current system vitals as a sensory event in the global Consciousness Matrix.
+    Record the machine's current system vitals as a SYSTEM_VITALS sensory event in the global ConsciousnessMatrix.
     
-    Parameters:
-        additional_data (dict, optional): Supplementary information to include with the system vitals event.
+    additional_data (optional): Extra key/value data to merge into the vitals payload before recording.
     """
     consciousness_matrix.perceive_system_vitals(additional_data)
 
@@ -1165,10 +1241,14 @@ def perceive_system_vitals(additional_data: Dict[str, Any] = None):
 def perceive_user_interaction(interaction_type: str, agent_involved: str,
                               interaction_data: Dict[str, Any], **kwargs):
     """
-                             Record a user interaction event in the global Consciousness Matrix.
-                             
-                             Captures the interaction type, agent involved, and contextual data. Additional details such as user ID or session ID can be included via keyword arguments.
-                             """
+                              Record a user interaction event in the global ConsciousnessMatrix.
+                              
+                              Parameters:
+                                  interaction_type (str): Type/category of the interaction (e.g., "click", "command", "message").
+                                  agent_involved (str): Name or identifier of the agent/component involved in the interaction.
+                                  interaction_data (Dict[str, Any]): Contextual payload describing the interaction (details, metadata).
+                                  **kwargs: Optional contextual fields (commonly `user_id` and `session_id`). If `session_id` is provided it will be used as the event's correlation_id.
+                              """
     consciousness_matrix.perceive_user_interaction(
         interaction_type, agent_involved, interaction_data, **kwargs
     )
@@ -1177,10 +1257,10 @@ def perceive_user_interaction(interaction_type: str, agent_involved: str,
 def perceive_agent_activity(agent_name: str, activity_type: str,
                             activity_data: Dict[str, Any], **kwargs):
     """
-                           Record an agent activity event in the global Consciousness Matrix.
-                           
-                           Captures details about an agent's action, including the agent's name, the type of activity, and contextual data describing the event.
-                           """
+                            Record an agent activity event in the global Consciousness Matrix.
+                            
+                            Creates a structured AGENT_ACTIVITY perception for the global `consciousness_matrix` using the agent's name, a short activity type, and contextual activity_data. Accepts optional kwargs forwarded to the underlying perception (commonly used: `correlation_id` (str) to link related events and `severity` (str) to override default event severity).
+                            """
     consciousness_matrix.perceive_agent_activity(
         agent_name, activity_type, activity_data, **kwargs
     )
@@ -1188,25 +1268,30 @@ def perceive_agent_activity(agent_name: str, activity_type: str,
 
 def perceive_learning_event(learning_type: str, learning_data: Dict[str, Any], **kwargs):
     """
-    Record a learning event in the global Consciousness Matrix with the given type, data, and optional metadata.
+    Record a learning event in the global Consciousness Matrix.
+    
+    This forwards a structured learning perception into the global matrix for later synthesis and analysis.
+    Use `learning_type` to categorize the event and `learning_data` for contextual details.
     
     Parameters:
-        learning_type (str): The category or nature of the learning event.
-        learning_data (Dict[str, Any]): Contextual information describing the learning event.
-        **kwargs: Optional metadata such as confidence or additional event attributes.
+        learning_type (str): High-level category of the learning event (e.g., "online_update", "user_feedback", "model_improvement").
+        learning_data (Dict[str, Any]): Structured context for the event (training metrics, sample identifiers, delta information, etc.).
+        **kwargs: Optional metadata; commonly accepted keys include:
+            - confidence (float): Optional confidence [0.0–1.0] associated with the learning outcome.
+            - correlation_id (str): Optional id to correlate this event with others.
+            - source (str): Optional origin/source identifier for the learning event.
     """
     consciousness_matrix.perceive_learning_event(learning_type, learning_data, **kwargs)
 
 
 def perceive_ethical_decision(decision_type: str, decision_data: Dict[str, Any], **kwargs):
     """
-    Records an ethical decision event in the global Consciousness Matrix.
+    Record an ethical decision event in the global Consciousness Matrix.
     
+    This forwards an ethical-decision perception to the module-level `consciousness_matrix`. The underlying perception will set event severity based on `ethical_weight` (defaults to `"standard"` → `"info"`, non-standard weights mapped to `"warning"`). Any additional keyword arguments are passed through to the underlying perceive method.
     Parameters:
-        decision_type (str): The category or nature of the ethical decision.
-        decision_data (Dict[str, Any]): Details describing the ethical decision.
-    
-    Additional keyword arguments are passed to the underlying perception method.
+        decision_type (str): Category or nature of the decision (e.g., "consent", "tradeoff", "policy_override").
+        decision_data (Dict[str, Any]): Structured details about the decision (context, rationale, actors, outcome).
     """
     consciousness_matrix.perceive_ethical_decision(decision_type, decision_data, **kwargs)
 
@@ -1220,71 +1305,87 @@ def awaken_consciousness():
 
 def sleep_consciousness():
     """
-    Deactivates the global consciousness matrix, stopping synthesis threads and preserving its current state.
+    Stop the global ConsciousnessMatrix background processing and preserve its in-memory state.
+    
+    This is a top-level convenience wrapper that deactivates real-time awareness, stops and joins the synthesis threads, and leaves the matrix memory intact for later inspection or restart. No value is returned.
     """
     consciousness_matrix.sleep()
 
 
 def query_consciousness(query_type: str, parameters: Dict[str, Any] = None):
     """
-    Query the global Consciousness Matrix for system insights or status reports.
+    Query the global Consciousness Matrix for a focused insight or status report.
     
-    Supported query types include system health, learning progress, agent performance, consciousness state, security assessment, and threat status. Additional parameters may be provided to refine the query, such as specifying an agent name.
+    Supported query_type values:
+    - "system_health": returns vitals_count, recent_errors, error_rate, and overall status.
+    - "learning_progress": aggregates learning events and returns totals, recent counts, and learning_velocity.
+    - "agent_performance": accepts parameters={"agent_name": "<name>"} (optional); returns totals, recent activity, and activity breakdown.
+    - "consciousness_state": returns current awareness snapshot, last meta synthesis timestamp, consciousness_level, total_perceptions, and active channel count.
+    - "security_assessment": returns security posture, score, event counts, active threats, recommendations, and last_assessment timestamp.
+    - "threat_status": analyzes recent threat detections and returns status, active_threats, totals, and highest_threat_level.
     
     Parameters:
-        query_type (str): The type of insight or report to retrieve.
-        parameters (dict, optional): Additional options to refine the query.
+        query_type (str): One of the supported query types listed above.
+        parameters (dict, optional): Query-specific options (for example, {"agent_name": "alice"} for "agent_performance").
     
     Returns:
-        dict: Structured summary containing the requested insight or status.
+        dict: A structured result for the requested query type; contains an "error" and "available_queries" keys when the query_type is unknown.
     """
     return consciousness_matrix.query_consciousness(query_type, parameters)
 
 
 def perceive_security_event(security_type: str, event_data: Dict[str, Any], **kwargs):
     """
-    Record a security event in the global Consciousness Matrix for security monitoring and analysis.
+    Record a structured security event into the global Consciousness Matrix for monitoring and analysis.
+    
+    This convenience wrapper forwards a security-related perception into the shared ConsciousnessMatrix so the event is stored, correlated, and considered by ongoing synthesis and security assessments.
     
     Parameters:
-        security_type (str): The category of the security event, such as "intrusion" or "policy_violation".
-        event_data (Dict[str, Any]): Structured information describing the security event.
-        **kwargs: Optional context, such as threat level or correlation ID.
+        security_type (str): High-level category of the event (e.g., "intrusion", "policy_violation", "unauthorized_access").
+        event_data (Dict[str, Any]): Structured payload describing the event (timestamps, indicators, source, metadata).
+        **kwargs: Optional contextual fields that influence how the event is handled; commonly used keys include:
+            - threat_level (str): "low" | "medium" | "high" | "critical" (affects severity escalation).
+            - correlation_id (str): Identifier to correlate this event with related perceptions.
     """
     consciousness_matrix.perceive_security_event(security_type, event_data, **kwargs)
 
 
 def perceive_threat_detection(threat_type: str, detection_data: Dict[str, Any], **kwargs):
     """
-    Records a threat detection event in the global Consciousness Matrix.
+    Record a threat detection event in the global Consciousness Matrix.
     
     Parameters:
-        threat_type (str): The category of the detected threat.
-        detection_data (dict): Details about the threat detection, such as indicators, source, or context.
-        **kwargs: Optional context such as confidence, threat_level, or correlation_id to further describe the event.
+        threat_type (str): High-level category of the detected threat (e.g., "malware", "intrusion", "anomaly").
+        detection_data (dict): Structured details about the detection (indicators, source, evidence, timestamps, etc.).
+        **kwargs: Optional qualifiers to enrich the event; commonly used keys:
+            - confidence (float): Detection confidence in [0.0, 1.0].
+            - threat_level (str): Qualitative level such as "low", "medium", "high", or "critical".
+            - correlation_id (str): External identifier to correlate related events.
     """
     consciousness_matrix.perceive_threat_detection(threat_type, detection_data, **kwargs)
 
 
 def perceive_access_control(access_type: str, access_data: Dict[str, Any], **kwargs):
     """
-    Record an access control event, such as a login attempt or permission change, in the global Consciousness Matrix.
+    Record an access-control event (e.g., login attempt, permission change) in the global Consciousness Matrix.
     
-    Parameters:
-        access_type (str): The type of access control event (e.g., "login_attempt", "permission_change").
-        access_data (dict): Details about the access event, such as user, resource, or outcome.
+    This forwards the event to the global `consciousness_matrix` instance. The wrapper accepts an access type string and a dictionary with event details (user, resource, outcome, etc.). Keyword arguments are forwarded to the underlying perception (for example `correlation_id` or explicit `access_granted` flags). If the event indicates a denied access, the matrix elevates the event severity (reported as a warning); successful grants are recorded with "info" severity.
     """
     consciousness_matrix.perceive_access_control(access_type, access_data, **kwargs)
 
 
 def perceive_encryption_activity(operation_type: str, encryption_data: Dict[str, Any], **kwargs):
     """
-    Records an encryption activity event in the global Consciousness Matrix.
+    Record an encryption-related event in the global Consciousness Matrix.
     
-    Parameters:
-        operation_type (str): The type of encryption operation performed, such as "encrypt" or "decrypt".
-        encryption_data (Dict[str, Any]): Details about the encryption activity, including algorithm, key usage, or data size.
+    This function records an encryption activity (e.g., `encrypt`, `decrypt`, `rekey`, `rotate`) by delegating to the module-level ConsciousnessMatrix instance. The `encryption_data` payload should include any relevant details that help later synthesis and queries, for example: `algorithm`, `key_id` (or key usage), `data_size`, `duration_ms`, and optional `metadata` describing context.
     
-    Additional keyword arguments may specify success status or a correlation ID to link related events.
+    Behavioral notes:
+    - The `success` keyword argument, if provided and False, will elevate the event severity (treated as an error); by default successful operations are recorded at "info" severity.
+    - A `correlation_id` keyword argument may be supplied to link this event to related perceptions across channels.
+    
+    Returns:
+        None
     """
     consciousness_matrix.perceive_encryption_activity(operation_type, encryption_data, **kwargs)
 

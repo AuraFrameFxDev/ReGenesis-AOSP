@@ -49,7 +49,7 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
                     runCatching { apply("com.google.gms.google-services") }
                         .onFailure { logger.warn("[genesis.android.application] Failed to apply google-services plugin: ${it.message}") }
                 } else {
-                    logger.lifecycle("[genesis.android.application] google-services plugin SKIPPED (enableGoogleServices=$enableGoogleServices, agpVersion=$agpVersion)")
+                    // Silent skip when not explicitly enabled
                 }
             }
 

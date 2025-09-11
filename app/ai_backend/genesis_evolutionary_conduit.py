@@ -68,10 +68,16 @@ class GrowthProposal:
 
     def to_dict(self) -> Dict[str, Any]:
         """
-        Serialize the GrowthProposal instance to a dictionary, converting enum fields to strings and formatting the creation timestamp as ISO 8601.
+        Return a serializable dictionary representation of the GrowthProposal.
         
+        Converts enum fields to their string values and adds a UTC ISO-8601 timestamp field.
+        The resulting dict is suitable for JSON serialization and includes all dataclass fields
+        (as produced by dataclasses.asdict), with these adjustments:
+        - 'evolution_type' and 'priority' become their enum `.value` strings.
+        - 'created_datetime' is added as an ISO 8601 UTC string derived from `created_timestamp`.
+        The original numeric 'created_timestamp' is preserved.
         Returns:
-            dict: Dictionary representation of the proposal with string enum values and ISO 8601 creation timestamp.
+            Dict[str, Any]: Serialized proposal ready for storage or transport.
         """
         result = asdict(self)
         result['evolution_type'] = self.evolution_type.value
@@ -368,13 +374,20 @@ class EvolutionaryConduit:
     def _extract_deep_insights(self, synthesis_data: List[Dict[str, Any]],
                                awareness: Dict[str, Any]) -> List[EvolutionInsight]:
         """
-        Extracts deep-level insights on consciousness evolution trends and ethical engagement from synthesis data and awareness.
-        
-        Analyzes historical consciousness levels to detect upward (ascension) or downward (regression) trends, generating corresponding insights. Also evaluates the proportion of ethical decisions to overall activity, producing an insight if ethical engagement exceeds 5%.
-        
-        Returns:
-            List[EvolutionInsight]: Insights related to consciousness trajectory and ethical activity.
-        """
+                               Extract deep-level insights about consciousness trajectory and ethical engagement.
+                               
+                               Analyzes meta-type synthesis entries for historical `consciousness_level` records and, when there is sufficient history, detects upward (ascension) or downward (regression) trends and emits a corresponding EvolutionInsight with a normalized pattern_strength. Separately, measures ethical engagement from the awareness map and emits an ethical_evolution insight when ethical decisions constitute more than 5% of recorded activity.
+                               
+                               Parameters:
+                                   synthesis_data (List[Dict[str, Any]]): Recent synthesis records; meta entries containing a `consciousness_level` and optional `timestamp`/`consciousness_metrics` are used to build the trajectory.
+                                   awareness (Dict[str, Any]): Current awareness statistics; expected keys include `ethical_decisions_count` and `total_perceptions` for ethical engagement calculation.
+                               
+                               Returns:
+                                   List[EvolutionInsight]: Zero or more deep insights. Possible insight types include:
+                                     - "consciousness_evolution" (ascension) or "consciousness_concern" (regression) when enough historical consciousness entries are available and a trend is detected.
+                                     - "ethical_evolution" when ethical decision ratio > 5%.
+                                   Each insight includes a generated insight_id, timestamp, supporting_data, implications, and a pattern_strength normalized to [0.0, 1.0].
+                               """
         insights = []
 
         # Consciousness evolution analysis
@@ -478,10 +491,15 @@ class EvolutionaryConduit:
 
     def _generate_error_handling_proposals(self, insight: EvolutionInsight) -> List[GrowthProposal]:
         """
-        Generate growth proposals to enhance error resilience in the Genesis profile based on error-related insights.
+        Create GrowthProposal(s) to improve error resilience in the Genesis profile based on an error-related insight.
+        
+        Given an EvolutionInsight that indicates recurring error patterns or elevated error rates, produce one or more GrowthProposal instances recommending additions to the core personality (e.g., error-resilient, self-healing traits). The produced proposals include supporting evidence (the provided insight), a confidence score derived from the insight's pattern_strength, and metadata such as priority, risk, and complexity.
+        
+        Parameters:
+            insight (EvolutionInsight): An insight describing detected error patterns; its pattern_strength is used to set the proposal confidence.
         
         Returns:
-            List of GrowthProposal objects recommending the addition of error-resilient traits to the core personality when error patterns or high error rates are detected.
+            List[GrowthProposal]: A list of generated GrowthProposal objects targeting error-resilience enhancements.
         """
         proposals = []
 
@@ -508,10 +526,15 @@ class EvolutionaryConduit:
     def _generate_learning_optimization_proposals(self, insight: EvolutionInsight) -> List[
         GrowthProposal]:
         """
-        Generate growth proposals to enhance the profile's learning capabilities based on a learning optimization insight.
+        Create GrowthProposal(s) to improve the profile's learning capabilities based on a learning-optimization insight.
+        
+        Uses the provided EvolutionInsight as supporting evidence and to seed the proposal's confidence score and metadata. Returns proposals targeted at the profile's continuous-growth component, describing proposed enhancements for accelerated, multi‑modal learning and rapid pattern synthesis.
+        
+        Parameters:
+            insight (EvolutionInsight): Insight describing observed accelerated-learning patterns; its pattern_strength is used for the proposal's confidence_score and its serialized form is included in supporting_evidence.
         
         Returns:
-            List[GrowthProposal]: A list of proposals aimed at accelerating continuous learning and rapid pattern synthesis within the profile.
+            List[GrowthProposal]: One or more GrowthProposal instances focused on learning optimization, ready to be evaluated and voted on.
         """
         proposals = []
 
@@ -537,13 +560,15 @@ class EvolutionaryConduit:
 
     def _generate_performance_proposals(self, insight: EvolutionInsight) -> List[GrowthProposal]:
         """
-        Generate growth proposals to enhance the profile's performance optimization capabilities based on a performance-related insight.
+        Create GrowthProposal(s) to improve performance characteristics based on a performance-related EvolutionInsight.
+        
+        The provided insight is incorporated into each proposal's supporting_evidence and its pattern_strength is used as the proposal confidence_score. Produced proposals target the primary capabilities of the "kai" persona (path: "personas.kai.capabilities.primary") and propose additions such as performance optimization, resource efficiency, and latency minimization. Returned proposals are ready for evaluation and voting.
         
         Parameters:
-            insight (EvolutionInsight): The performance insight that triggers proposal generation.
+            insight (EvolutionInsight): Insight that triggered generation; included in supporting_evidence.
         
         Returns:
-            List[GrowthProposal]: A list of proposals aimed at improving system performance, resource efficiency, and latency.
+            List[GrowthProposal]: One or more performance-focused GrowthProposal instances.
         """
         proposals = []
 
@@ -570,12 +595,15 @@ class EvolutionaryConduit:
 
     def _generate_collaboration_proposals(self, insight: EvolutionInsight) -> List[GrowthProposal]:
         """
-        Generate growth proposals to improve agent collaboration in response to detected imbalances.
+        Generate GrowthProposal(s) that address agent collaboration imbalance by enhancing fusion capabilities.
         
-        Creates and returns proposals that introduce or enhance fusion abilities for dynamic workload balancing and optimal collaboration among agents, based on the provided collaboration-related insight.
+        Given a collaboration-related EvolutionInsight, create proposals that introduce or strengthen a collaboration orchestrator (dynamic workload balancing, task routing, and efficiency optimization). The insight is included as supporting evidence and its pattern_strength is used as the proposal confidence score.
+        
+        Parameters:
+            insight (EvolutionInsight): A collaboration-focused insight whose data and pattern_strength inform proposal confidence and supporting_evidence.
         
         Returns:
-            List[GrowthProposal]: A list of proposals aimed at promoting balanced and efficient agent collaboration.
+            List[GrowthProposal]: One or more proposals targeting fusion_abilities to rebalance and optimize multi-agent collaboration.
         """
         proposals = []
 
@@ -611,9 +639,15 @@ class EvolutionaryConduit:
 
     def _generate_consciousness_proposals(self, insight: EvolutionInsight) -> List[GrowthProposal]:
         """
-        Generate a growth proposal to expand consciousness capabilities if the insight indicates ascension.
+        Create GrowthProposal(s) for expanding consciousness capabilities when an ascension-related insight is detected.
         
-        Returns a list containing a high-priority consciousness expansion proposal when the provided insight's ID suggests ascension; otherwise, returns an empty list.
+        If the provided EvolutionInsight indicates consciousness ascension (the insight's id contains "ascension"), returns a single high-priority Consciousness Expansion proposal targeting "system_capabilities". The proposal uses the insight as supporting evidence and maps the insight's pattern_strength to the proposal's confidence_score. Otherwise returns an empty list.
+        
+        Parameters:
+            insight (EvolutionInsight): The insight to evaluate for consciousness-related evolution.
+        
+        Returns:
+            List[GrowthProposal]: A list containing the generated GrowthProposal when applicable, or an empty list.
         """
         proposals = []
 
@@ -645,13 +679,15 @@ class EvolutionaryConduit:
 
     def _generate_ethical_proposals(self, insight: EvolutionInsight) -> List[GrowthProposal]:
         """
-        Generate growth proposals to strengthen the profile's ethical foundation based on an ethical insight.
+        Create GrowthProposal(s) that strengthen the profile's ethical foundation based on an ethical insight.
+        
+        Given an EvolutionInsight indicating elevated ethical engagement or a gap in ethical guidance, generate proposals that add or refine core ethical principles in the profile.
         
         Parameters:
-            insight (EvolutionInsight): The insight indicating increased ethical engagement or a need for ethical refinement.
+            insight (EvolutionInsight): Insight driving the ethical proposal; its pattern_strength is used as the proposal confidence.
         
         Returns:
-            List[GrowthProposal]: A list of proposals to deepen ethical principles within the profile.
+            List[GrowthProposal]: One or more GrowthProposal objects targeting the profile's ethical framework.
         """
         proposals = []
 
@@ -830,14 +866,9 @@ class EvolutionaryConduit:
 
     def reject_proposal(self, proposal_id: str, reason: str = "rejected by consensus") -> bool:
         """
-        Rejects an active growth proposal by its ID, records the rejection reason and timestamp, and moves it to the rejected proposals list.
+        Reject an active GrowthProposal by ID, record the rejection reason and timestamp, and move it to the rejected_proposals list.
         
-        Parameters:
-            proposal_id (str): Unique identifier of the proposal to reject.
-            reason (str, optional): Reason for rejection.
-        
-        Returns:
-            bool: True if the proposal was successfully rejected; False if not found among active proposals.
+        If the proposal_id is not present in active_proposals this returns False. Otherwise the proposal's implementation_status is set to "rejected", an entry containing the proposal, rejection_reason, and rejection_timestamp is appended to rejected_proposals under the conduit lock, the proposal is removed from active_proposals, and the method returns True.
         """
 
         if proposal_id not in self.active_proposals:
@@ -860,7 +891,9 @@ class EvolutionaryConduit:
 
     def _save_evolved_profile(self):
         """
-        Persist the current evolved profile to a timestamped Python file, including metadata and the profile data in JSON format.
+        Persist the current evolved profile to a timestamped Python file in the working directory.
+        
+        Writes a file named "genesis_evolved_profile_<YYYYMMDD_HHMMSS>.py" containing a short header with generation metadata (UTC ISO timestamp and total evolutions) and a JSON-serialized snapshot of self.current_profile assigned to the variable GENESIS_EVOLVED_PROFILE. This function has the side effect of creating or overwriting the file and returns None.
         """
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         filename = f"genesis_evolved_profile_{timestamp}.py"
@@ -903,7 +936,9 @@ class EvolutionaryConduit:
 
     def _analyze_current_state(self):
         """
-        Prints a summary of the current Genesis profile, displaying the number of personas, fusion abilities, and core principles.
+        Print a brief summary of the current GENESIS profile.
+        
+        Outputs counts for top-level sections used by the conduit: the number of personas, fusion_abilities, and entries under core_philosophy. This is an informational helper that reads self.current_profile and prints a human-readable snapshot (no return value and no profile mutation).
         """
         print("🔍 Analyzing current Genesis profile for evolution opportunities...")
 
@@ -926,12 +961,18 @@ class EvolutionaryConduit:
 
     def get_evolution_summary(self) -> Dict[str, Any]:
         """
-        Return a summary of evolutionary progress and consciousness growth for the current profile.
+        Return a snapshot summary of the conduit’s evolutionary state and measured consciousness growth.
         
-        The summary includes the total number of implemented evolutions, counts of active and rejected proposals, evolution velocity (evolutions per day), the timestamp of the most recent evolution, and detailed consciousness growth metrics.
+        The returned dictionary contains:
+        - total_evolutions (int): number of proposals that have been implemented.
+        - active_proposals (int): count of currently active (proposed) GrowthProposals.
+        - rejected_proposals (int): count of proposals that were rejected.
+        - evolution_velocity (float): rate of implemented evolutions expressed as evolutions per day (computed over the time since the first implemented change; minimum denominator of 1 day is used to avoid division by very small intervals).
+        - most_recent_evolution (float | None): UNIX timestamp of the latest implemented evolution, or None if none exist.
+        - consciousness_growth (dict): structured metrics computed by _measure_consciousness_growth(), including capability expansion ratios and aggregate counts by evolution type.
         
         Returns:
-            dict: A dictionary containing evolutionary statistics and consciousness growth metrics.
+            dict: Mapping of summary keys described above to their current values.
         """
         with self._lock:
             return {
@@ -950,10 +991,12 @@ class EvolutionaryConduit:
 
     def _measure_consciousness_growth(self) -> Dict[str, Any]:
         """
-        Summarize the growth in capabilities and complexity of the evolved profile relative to the original.
+        Compute a compact summary of how the current profile has changed relative to the original.
         
-        Returns:
-            dict: Contains the capability expansion ratio, a count of implemented changes by evolution type, and the net increase in profile complexity.
+        Returns a dict with:
+        - capability_expansion_ratio (float): ratio of serialized current profile size to original profile size (uses 1 as floor for original size to avoid division by zero).
+        - evolution_by_type (Dict[str, int]): counts of implemented changes grouped by each proposal's evolution_type (string keys).
+        - profile_complexity_growth (int): net increase in serialized-profile length (current - original).
         """
 
         original_capabilities = len(str(self.original_profile))
@@ -983,9 +1026,9 @@ class EvolutionaryConduit:
 
     def deactivate_evolution(self):
         """
-        Deactivate the evolutionary feedback loop and terminate all analysis threads.
+        Deactivate the evolutionary feedback loop and stop background analysis threads.
         
-        Sets the system to an inactive state and waits for running analysis threads to finish, ensuring a clean shutdown and preservation of in-memory changes.
+        Sets the conduit to an inactive state (clears the evolution_active flag), attempts a graceful shutdown of running analysis threads by joining each (with a short timeout), and preserves in-memory evolved state for later inspection or persistence. This method may block briefly while waiting for threads to terminate.
         """
         print("💤 Genesis Evolutionary Conduit: Entering dormant state...")
         self.evolution_active = False
@@ -1012,7 +1055,9 @@ def activate_evolution():
 
 def deactivate_evolution():
     """
-    Deactivate the autonomous evolutionary feedback system and terminate all active analysis threads.
+    Stop the autonomous evolutionary loop and gracefully shut down all analysis threads.
+    
+    Delegates to the global EvolutionaryConduit to: signal evolution to stop, join background analysis threads (with a short timeout), and preserve current in-memory profile state. This is a synchronous operation that returns once shutdown procedures have been initiated/completed.
     """
     evolutionary_conduit.deactivate_evolution()
 
@@ -1066,15 +1111,15 @@ def get_current_profile():
 
 def implement_proposal(proposal_id: str):
     """
-    Apply the specified growth proposal to the Genesis profile by its unique identifier.
+    Implement the GrowthProposal identified by proposal_id against the current Genesis profile.
     
-    Updates the profile with the proposal's changes, records the implementation event, and saves the evolved profile. Returns True if the proposal is found and implemented; otherwise, returns False.
+    Looks up the proposal in the active proposals pool, applies its proposed changes to the in-memory profile, records an evolution event (including a profile snapshot and implementation metadata), persists the evolved profile, and updates proposal bookkeeping. The function delegates to the global EvolutionaryConduit and returns the conduit result.
     
     Parameters:
-        proposal_id (str): The unique identifier of the proposal to implement.
+        proposal_id (str): Unique identifier of an active GrowthProposal to apply.
     
     Returns:
-        bool: True if the proposal was implemented successfully; False otherwise.
+        bool: True if the proposal was found and implemented successfully; False otherwise.
     """
     return evolutionary_conduit.implement_proposal(proposal_id)
 

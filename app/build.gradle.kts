@@ -7,6 +7,7 @@ plugins {
     id("genesis.kotlin.serialization")
     id("com.google.devtools.ksp")
     id("org.openapi.generator")
+    alias(libs.plugins.google.services)
 }
 
 android {
@@ -145,10 +146,10 @@ android {
         ksp(libs.room.compiler)
 
     // Networking & Serialization
-    implementation(libs.kotlinx.serialization.json)
-    implementation(libs.kotlinx.datetime)
-    implementation(libs.kotlin.reflect)
-    implementation(libs.bundles.coroutines)
+        implementation(libs.kotlinx.serialization.json)
+        implementation(libs.kotlinx.datetime)
+        implementation(libs.kotlin.reflect)
+        implementation(libs.bundles.coroutines)
         implementation(libs.okhttp)
         implementation(libs.okhttp.logging.interceptor)
         implementation(libs.retrofit)
@@ -156,6 +157,8 @@ android {
 
         // Firebase
         implementation(platform(libs.firebase.bom))
+        // Firebase AI Logic SDK (Gemini/Imagen via Firebase)
+        implementation("com.google.firebase:firebase-ai")
 
         // Utilities
         implementation(libs.timber)

@@ -94,16 +94,21 @@ URL_FORMATS = [
 # Test helpers
 def create_mock_response(status_code=200, json_data=None, headers=None, text=None):
     """
-    Create a mock HTTP response object for testing with customizable status code, headers, text, and JSON data.
+    Create a unittest.mock.Mock that simulates an HTTP response for tests.
+    
+    The returned mock has attributes `status_code`, `headers`, and `text`. If `json_data` is provided,
+    calling `mock.json()` returns that value; otherwise `mock.json()` raises ValueError. The mock's
+    `raise_for_status()` raises an Exception(f"{status_code} Error") when `status_code >= 400`, and
+    does nothing otherwise.
     
     Parameters:
-        status_code (int, optional): The HTTP status code to simulate. Defaults to 200.
-        json_data (optional): The value returned by the mock's `json()` method. If not provided, calling `json()` raises a ValueError.
-        headers (dict, optional): Headers to include in the mock response. Defaults to an empty dictionary.
-        text (str, optional): The response text content. Defaults to an empty string.
+        status_code (int, optional): HTTP status code to simulate. Defaults to 200.
+        json_data (optional): Value to return from `mock.json()`. If omitted, `mock.json()` raises ValueError.
+        headers (dict, optional): Response headers to set on the mock. Defaults to an empty dict.
+        text (str, optional): Response text content. Defaults to an empty string.
     
     Returns:
-        Mock: A mock object simulating an HTTP response, including `status_code`, `headers`, `text`, a `json()` method, and a `raise_for_status()` method that raises an exception for error status codes.
+        unittest.mock.Mock: Configured mock object representing an HTTP response.
     """
     from unittest.mock import Mock
 
@@ -127,13 +132,15 @@ def create_mock_response(status_code=200, json_data=None, headers=None, text=Non
 
 def create_test_connector(config_overrides=None):
     """
-    Create and return a GenesisConnector instance for testing, using default test configuration merged with any provided overrides.
+    Create a GenesisConnector test instance using the default test configuration merged with any overrides.
+    
+    Merges TEST_CONFIG with config_overrides (shallow update; keys in config_overrides replace defaults) and returns a GenesisConnector initialized with the resulting configuration. Attempts to import GenesisConnector from app.ai_backend.genesis_connector, falling back to genesis_connector if necessary.
     
     Parameters:
-        config_overrides (dict, optional): Configuration values to override the defaults for the test connector.
+        config_overrides (dict, optional): Configuration keys to override the defaults.
     
     Returns:
-        GenesisConnector: A test instance initialized with the merged configuration.
+        GenesisConnector: An instance configured for tests.
     """
     config = TEST_CONFIG.copy()
     if config_overrides:

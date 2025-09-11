@@ -92,5 +92,5 @@ tasks.register("verifyRomTools") {
 tasks.named("build") { dependsOn("verifyRomTools") }
 
 tasks.register("romStatus") {
-    group = "aegenesis"; doLast { println("🛠️ ROM TOOLS - Ready (Java 24)") }
+    group = "dev.aurakai.auraframefx"; doLast { println("🛠️ ROM TOOLS - Ready (Java 24)") }
 }
