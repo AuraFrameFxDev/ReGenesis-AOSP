@@ -1,1 +1,0 @@
--keep class dev.aurakai.auraframefx.module.c.** { *; }
